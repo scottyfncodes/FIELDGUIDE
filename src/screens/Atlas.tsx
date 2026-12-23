@@ -1,3 +1,4 @@
+import { OpenJournal, SceneHead } from "../components/Diorama";
 import { useMemo, useRef, useState } from "react";
 import type { Log } from "../data/types";
 import { GROUP_LABEL, SPECIES } from "../data/species";
@@ -12,7 +13,6 @@ import { processImage, putPhoto } from "../lib/photos";
 import { TRAILS } from "../data/trails";
 import { ObsRow, useActions } from "../components/PlaceSections";
 import { SpeciesArt, fmtDate, fmtDuration } from "../components/atlasBits";
-import { LeafGlyph } from "../components/Glyphs";
 
 type View = "species" | "places" | "outings" | "journal";
 const VIEWS: { key: View; label: string }[] = [
@@ -35,8 +35,7 @@ export function Atlas({ log }: { log: Log }) {
   return (
     <div className="screen atlas">
       <header className="atlas-hd">
-        <p className="screen-eyebrow" aria-hidden="true">No. 3 · The collection</p>
-        <h2 className="screen-title">Field Journal</h2>
+        <SceneHead set="atlas" eyebrow="No. 3 · The collection" eyebrowHidden title="Field Journal" />
         <dl className="tally-row">
           <div><dt>Plants</dt><dd>{found.size}<small>/{SPECIES.length}</small></dd></div>
           <div><dt>Wildlife</dt><dd>{wildCollection(d).length}</dd></div>
@@ -63,7 +62,7 @@ export function Atlas({ log }: { log: Log }) {
 
       {empty ? (
         <div className="journal-empty">
-          <LeafGlyph shape="rounded" className="je-glyph" />
+          <OpenJournal />
           <h3>Your journal starts on the trail</h3>
           <p>Every bird, bug, leaf, flower and trail you log lands here, tied to where and when you found it. It gets more interesting with every outing.</p>
           <div className="id-actions">

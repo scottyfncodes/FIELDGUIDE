@@ -1,0 +1,294 @@
+/* ============================================================
+   SCENERY: the cut-paper sets, relief models and patches.
+   Loaded after index.css. The drawings are in Diorama.tsx,
+   Specimens.tsx, TopoPlate.tsx and QuestPatch.tsx; every color
+   and movement is here. Nothing uses filters or blend modes:
+   a "lift" is an offset copy of the shape, so it stays cheap on
+   a phone. Only transform, translate and opacity animate.
+   ============================================================ */
+body { background-image: url("./assets/paper-grain.png"); background-size: 160px; }
+
+.dio { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ly-lift { fill: #16201A; opacity: 0.2; }
+.pole, .el, .ew { fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.flag { fill: var(--quadred); }
+.snow { fill: #FFFDF6; opacity: 0.94; }
+.cloud { fill: #FFFDF6; opacity: 0.82; }
+.glint { fill: none; stroke: #FFFDF6; stroke-width: 1.6; stroke-linecap: round; opacity: 0.6; }
+.sun { fill: var(--marigold); }
+.sun-ring { fill: none; stroke: #FFFDF6; stroke-width: 1.5; opacity: 0.55; }
+.sun-ring2 { fill: var(--marigold); opacity: 0.28; }
+.star-field { fill: #FFF6DC; }
+
+/* ---------- home: one set, four lights ---------- */
+.dio-home {
+  --sky0: #9DBFD3; --sky1: #C4D9E0; --sky2: #EDEBDC; --haze: #E9EADB;
+  --far: #B7CACB; --far-s: #A3BAC0; --rock: #92A79C; --rock-s: rgba(38, 66, 72, 0.36);
+  --hill: #6F8F74; --tmid: #44694F; --tmid-s: #33543F; --lake0: #CFE0DF; --lake1: #7FA6B8; --mirror: rgba(56, 88, 88, 0.3);
+  --shore: #8FA777; --tnear: #2F5540; --tnear-s: #21402F; --ground: #1C3326; --tfore: #1B3426; --tfore-s: #12241A;
+}
+.dio-home[data-winter] { --hill: #C9D6CE; --shore: #E7EADF; --lake1: #93B5C4; }
+.dio-home[data-light="dawn"] {
+  --sky0: #A9BCD0; --sky1: #E3CBC6; --sky2: #F7DDB9; --haze: #F5DFC6;
+  --far: #BDBCC8; --far-s: #A8A9BB; --rock: #98A0A6; --rock-s: rgba(58, 60, 88, 0.38);
+  --hill: #7E9181; --lake0: #F4DCC2; --lake1: #9BAFBE; --shore: #9AA580;
+}
+.dio-home[data-light="dusk"] {
+  --sky0: #55648C; --sky1: #C58F93; --sky2: #F2BE83; --haze: #EBB389;
+  --far: #A38A9C; --far-s: #8C768E; --rock: #7F7787; --rock-s: rgba(42, 34, 66, 0.44);
+  --hill: #58695F; --tmid: #34503F; --tmid-s: #263C32; --lake0: #F0BE8E; --lake1: #7C7F9C; --mirror: rgba(60, 46, 80, 0.3);
+  --shore: #6E7B5C; --tnear: #254434; --tnear-s: #193025; --ground: #14261D; --tfore: #142A1F; --tfore-s: #0C1B14;
+}
+.dio-home[data-light="night"] {
+  --sky0: #131C33; --sky1: #243457; --sky2: #47608A; --haze: #54698E;
+  --far: #3E5278; --far-s: #35486C; --rock: #556A8C; --rock-s: rgba(14, 22, 46, 0.5);
+  --hill: #2C4256; --tmid: #1E3341; --tmid-s: #172834; --lake0: #6B83A6; --lake1: #2A3E60; --mirror: rgba(16, 26, 52, 0.4);
+  --shore: #2F4650; --tnear: #162A33; --tnear-s: #0F1F27; --ground: #0B1719; --tfore: #0C1A1C; --tfore-s: #071012;
+}
+.dio-home[data-winter][data-light="dawn"] { --hill: #CFD3D3; --shore: #ECE6DC; }
+.dio-home[data-winter][data-light="dusk"] { --hill: #9E95A4; --shore: #C6B2AE; }
+.dio-home[data-winter][data-light="night"] { --hill: #5C7192; --shore: #7488A6; }
+.dio-home[data-light="dusk"] .snow { fill: #FBE3CF; }
+.dio-home[data-light="night"] .snow { fill: #B9C9E0; opacity: 0.85; }
+.dio-home[data-light="dusk"] .cloud { fill: #F3C4A4; opacity: 0.7; }
+.dio-home[data-light="dawn"] .cloud { fill: #FDEBDD; }
+.dio-home[data-light="dusk"] .sun, .dio-home[data-light="dusk"] .sun-ring2 { fill: #F0A65A; }
+.dio-home[data-light="night"] .glint { stroke: #C8D6EA; opacity: 0.42; }
+.g-sky0 { stop-color: var(--sky0); } .g-sky1 { stop-color: var(--sky1); } .g-sky2 { stop-color: var(--sky2); }
+.g-lake0 { stop-color: var(--lake0); } .g-lake1 { stop-color: var(--lake1); } .g-haze { stop-color: var(--haze); }
+.far { fill: var(--far); } .far-shade { fill: var(--far-s); }
+.rock { fill: var(--rock); } .rock-shade { fill: var(--rock-s); }
+.hill { fill: var(--hill); } .shore { fill: var(--shore); } .ground { fill: var(--ground); }
+.tmid { fill: var(--tmid); } .tmid-shade { fill: var(--tmid-s); }
+.tnear { fill: var(--tnear); } .tnear-shade { fill: var(--tnear-s); }
+.tfore { fill: var(--tfore); } .tfore-shade { fill: var(--tfore-s); }
+.dio-home .tfore ~ .snow { opacity: 0.8; }
+.mirror { fill: var(--mirror); }
+.moon { fill: #F7EED2; } .moon-dark { fill: #2C3D63; } .moon-ring { fill: none; stroke: #F7EED2; stroke-width: 1; opacity: 0.35; }
+.birds { fill: none; stroke: var(--ink); stroke-width: 1.3; stroke-linecap: round; opacity: 0.65; }
+.canoe-hull { fill: var(--mustard); } .canoe-man { fill: var(--ink); } .canoe-wake { fill: none; stroke: #FFFDF6; opacity: 0.6; }
+.tent { fill: var(--ivory); } .tent-shade { fill: #DCCFAF; } .tent-door { fill: #6B5232; }
+.dio-home[data-light="night"] .tent, .dio-home[data-light="dusk"] .tent { fill: #F3CF85; }
+.dio-home[data-light="night"] .tent-shade, .dio-home[data-light="dusk"] .tent-shade { fill: #D9A552; }
+.dio-home[data-light="night"] .tent-door, .dio-home[data-light="dusk"] .tent-door { fill: #FFF1C4; }
+.dio-home[data-light="day"] .fireglow { opacity: 0; } .dio-home[data-light="dawn"] .fireglow { opacity: 0.45; }
+.logs { stroke: #4A3420; stroke-width: 3; stroke-linecap: round; } .flame { fill: #E9883A; } .flame2 { fill: #FFE09A; }
+.smoke circle { fill: #F4EFE2; opacity: 0; }
+.dio-home[data-light="night"] .smoke circle { fill: #9FB0CB; }
+
+/* the card itself */
+.title-card { height: clamp(176px, 31svh, 270px); background: #C4D9E0; }
+.title-card.tc-set { height: clamp(150px, 24svh, 210px); }
+/* the label is a tab standing up from the card's top edge, clear of the scenery */
+.title-card .tc-eyebrow, .scene-head .screen-eyebrow { position: absolute; left: 0; right: 0; top: auto; bottom: calc(100% - 1px); margin: 0; line-height: 0; }
+.tc-eyebrow span, .scene-head .screen-eyebrow span {
+  display: inline-block; max-width: 100%; padding: 3px 11px 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom;
+  background: var(--ivory); color: var(--ink); border: 1.5px solid var(--ink); border-bottom: 0; font-size: 11px; line-height: 1.45; letter-spacing: 0.1em;
+}
+.tc-plaque { bottom: 9px; background: var(--ivory) url("./assets/paper-grain.png"); background-size: 160px;
+  box-shadow: inset 0 0 0 3px var(--ivory), inset 0 0 0 4px var(--ink), 0 2px 0 rgba(20, 16, 8, 0.45), 0 7px 0 rgba(20, 16, 8, 0.16); }
+.tc-title { font-size: clamp(14px, 4.1vw, 20px); }
+@media (min-width: 900px) {
+  .title-card, .title-card.tc-set { height: clamp(280px, 22vw, 440px); }
+  .tc-plaque { bottom: 14px; padding: 11px 30px 9px; }
+}
+
+/* ---------- the head of a tab ---------- */
+.scene-head { position: relative; margin: -16px calc(-1 * max(16px, env(safe-area-inset-right))) 12px calc(-1 * max(16px, env(safe-area-inset-left))); padding: 104px 16px 0; text-align: center; }
+.scene-art { position: absolute; left: 0; right: 0; top: 0; height: 134px; overflow: hidden; border-bottom: 3px double var(--ink); background: var(--scene-soft); }
+.scene-card { position: relative; width: fit-content; min-width: min(300px, 100%); max-width: 100%; margin: 0 auto; }
+.scene-head .screen-title {
+  margin: 0; padding: 14px 20px 12px; font-size: clamp(19px, 5.6vw, 30px); letter-spacing: 0.12em;
+  background: var(--scene) url("./assets/paper-grain.png"); background-size: 160px;
+  box-shadow: inset 0 0 0 4px var(--scene), inset 0 0 0 5.5px var(--ink), 0 2px 0 rgba(20, 16, 8, 0.45), 0 7px 0 rgba(20, 16, 8, 0.13);
+}
+@media (min-width: 900px) {
+  /* a tab's set runs the full width of the window; its text column doesn't */
+  .scene-head { margin-top: -16px; padding-top: 176px; }
+  .scene-art { height: 206px; left: 50%; right: auto; width: 100vw; margin-left: -50vw; }
+  .tab-body { overflow-x: clip; }
+  .scene-head .screen-title { padding: 16px 44px 14px; }
+}
+.atlas-hd .tally-row { margin-top: 16px; }
+
+/* identify: a marsh at midday */
+.m-sky { fill: #BCD3DF; } .m-sun { fill: #EBCB7D; } .dio-identify .sun-ring { stroke: #FFFDF6; }
+.m-hill { fill: #97B3BE; } .m-hill-shade { fill: rgba(52, 88, 106, 0.28); }
+.m-tree { fill: #5C8184; } .m-tree-shade { fill: #4B6E73; } .m-water { fill: #8DB2C4; }
+.m-ripple { fill: none; stroke: #E9F1F2; stroke-width: 1.3; opacity: 0.75; }
+.h-leg { fill: none; stroke: #4A4232; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.h-body { fill: #6E8499; } .h-wing { fill: #566C82; } .h-feather { fill: none; stroke: #3B4C5F; stroke-width: 1.2; stroke-linecap: round; }
+.h-neck { fill: none; stroke: #8DA0B0; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.h-head { fill: #F3EFE2; } .h-crest { fill: #22303D; }
+.heron .h-head { stroke: #C9983A; stroke-width: 0; }
+.df-wing { fill: #F4FAFA; opacity: 0.85; } .df-body { stroke: #2C5B78; stroke-width: 2.6; stroke-linecap: round; }
+.reed { fill: #4C6B45; } .reed2 { fill: #6C8A58; } .reed-stalk { fill: none; stroke: #5B6B3E; stroke-width: 1.6; } .cattail { fill: #6B4527; }
+
+/* journal: a pressed-plant sheet */
+.b-sheet { fill: #E7EBD9; } .b-rule { stroke: var(--terracotta); stroke-width: 1; opacity: 0.5; }
+.b-fern { fill: #5C7F5B; } .b-fern2 { fill: #7E9A6B; } .b-sprig { fill: #476B55; } .b-sprig2 { fill: #8BA088; } .b-grass { fill: #A58D55; }
+.b-stem { fill: none; stroke: #476B55; stroke-width: 3; } .lift-bloom { fill: #16201A; opacity: 0.18; }
+.tape { fill: #F7EFD4; opacity: 0.92; stroke: rgba(74, 66, 50, 0.28); stroke-width: 0.6; }
+
+/* quests: gold light on a summit cairn */
+.q-sky { fill: #E9C36B; } .q-rays { fill: #F2D58E; opacity: 0.75; } .q-sun { fill: #F8E5B0; }
+.q-far { fill: #C98F45; } .q-far-shade { fill: rgba(110, 42, 53, 0.24); }
+.q-near { fill: #96553B; } .q-near-shade { fill: rgba(78, 24, 38, 0.46); }
+.q-tree { fill: #52222B; } .q-tree-shade { fill: #3D161F; }
+.q-trail { fill: none; stroke: #F6E3B4; stroke-width: 3; stroke-dasharray: 7 5; stroke-linecap: round; }
+.q-pole { stroke: #2E1417; stroke-width: 2.4; } .q-flag { fill: var(--burgundy); } .cairn { fill: #E5D3AE; } .cairn2 { fill: #CDB58A; }
+
+/* safety: ink and paper, one lamp */
+.k-sky { fill: #2A251B; } .k-far { fill: #3E382B; } .k-far-shade { fill: rgba(18, 14, 8, 0.35); } .k-rock { fill: #17130C; } .k-rock-shade { fill: #0F0C07; }
+.k-tree { fill: #100D08; } .k-tree-shade { fill: #080603; } .dio-safety .star-field { fill: #E6DEC6; opacity: 0.7; }
+.k-frame { fill: none; stroke: #0C0A06; stroke-width: 2.6; } .k-rail { fill: none; stroke: #0C0A06; stroke-width: 1.4; } .k-cab, .k-roof { fill: #0C0A06; } .k-lamp { fill: #F8E7B4; }
+
+/* place sheets */
+.dk-far { fill: #26334F; } .dk-far-shade { fill: rgba(10, 16, 32, 0.4); } .dk-tree { fill: #0E1524; } .dk-tree-shade { fill: #090E19; } .way { fill: #EAF0F4; opacity: 0.55; }
+.g-sky { fill: #EFD9D3; } .g-hill { fill: #D3A6A2; } .g-hill-shade { fill: rgba(110, 42, 53, 0.18); } .g-back { fill: #E9CDC7; } .g-floor { fill: #6E2A35; }
+.g-trunk { fill: #FBF6EA; } .g-trunk-shade { fill: rgba(78, 40, 46, 0.18); } .g-mark { fill: #3B2026; } .g-leaf { fill: #A4545A; opacity: 0.94; } .g-leaf2 { fill: #C98B89; opacity: 0.8; }
+
+/* ---------- nature id: the specimen drawer ---------- */
+.kind-btn { justify-content: flex-start; padding: 13px 10px 11px; box-shadow: inset 0 0 0 4px var(--ivory), inset 0 0 0 5.5px var(--scene-deep), 0 3px 0 rgba(36, 30, 18, 0.22); }
+.kind-plant { box-shadow: inset 0 0 0 4px var(--celadon), inset 0 0 0 5.5px var(--forest), 0 3px 0 rgba(36, 30, 18, 0.22); }
+.kind-btn small { font-size: 11px; }
+.specimen { display: block; width: 100%; max-width: 150px; height: clamp(76px, 13svh, 118px); margin: 0 0 4px; overflow: visible; }
+.specimen > * { transform-box: view-box; }
+.sp-blue { fill: #6E86BC; stroke: #33467A; stroke-width: 1; } .sp-vein { stroke: #4A609A; stroke-width: 0.9; fill: none; }
+.sp-white { fill: #FFFDF6; stroke: #7E8BA8; stroke-width: 0.9; } .sp-stamen { stroke: #C08A25; stroke-width: 1; } .sp-gold { fill: #E5AE3C; }
+.sp-edge { stroke: #3A2A18; stroke-width: 1.4; } .sp-stem { fill: none; stroke: #476B55; stroke-width: 2.4; } .sp-leaf { fill: #6C8F68; stroke: #36573F; stroke-width: 1; } .sp-leafvein { fill: none; stroke: #36573F; stroke-width: 0.9; }
+.sp-bark { fill: #6A4E33; } .sp-owl { fill: #9A764C; } .sp-owl-wing { fill: #6F5030; } .sp-buff { fill: #E9D5AE; } .sp-pupil { fill: #1E160C; } .sp-glint { fill: #FFFDF6; } .sp-beak { fill: #2C2114; }
+.sp-ink, .sp-brow { fill: none; stroke: #3A2A18; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; } .sp-brow { stroke-width: 3.6; } .sp-claw { fill: none; stroke: #2C2114; stroke-width: 2; stroke-linecap: round; }
+.sp-yellow { fill: #EBC65A; stroke: #231C12; stroke-width: 1.2; stroke-linejoin: round; } .sp-dark { fill: #231C12; } .sp-stripe { fill: none; stroke: #231C12; stroke-width: 3; stroke-linecap: round; } .sp-blue-dot { fill: #5F84B8; } .sp-rust-dot { fill: #B8562E; }
+.sp-elk { fill: #A57B4E; } .sp-elk-shade { fill: rgba(58, 34, 16, 0.24); } .sp-mane { fill: #5A3B22; } .sp-mane-ink { fill: none; stroke: #3D2614; stroke-width: 2; stroke-linecap: round; } .sp-pink { fill: #D9A98E; }
+.sp-antler { fill: none; stroke: #D8BF92; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; } .sp-antler-u { fill: none; stroke: #4A3420; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- topo plates and relief models ---------- */
+.plate-ring { stroke: #8A6A38; }
+.row-plate { filter: none; }
+.relief { display: block; overflow: visible; }
+.rl-floor { fill: rgba(36, 30, 18, 0.16); }
+.rl-wall { stroke-width: 0.6; vector-effect: non-scaling-stroke; }
+.rl-dim { fill: rgba(74, 52, 22, 0.34); }
+.rl-shadow { fill: rgba(40, 30, 12, 0.24); }
+.rl-top { stroke: rgba(96, 72, 34, 0.75); stroke-width: 0.7; vector-effect: non-scaling-stroke; }
+.rl-index { stroke: #5F4822; stroke-width: 1.5; }
+.rl-tree { fill: #2F5540; } .rl-tree-shade { fill: #1C3829; } .rl-pole { fill: none; stroke: var(--ink); stroke-width: 1.3; stroke-linecap: round; }
+.pick-plate { height: 128px; padding: 4px 0 0; background: linear-gradient(#C3D7E0, #EFEBD9 78%); }
+.pick-plate .relief { width: 100%; height: 100%; }
+.pick { box-shadow: 0 3px 0 rgba(36, 30, 18, 0.28); border-width: 2px; }
+.pick:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(36, 30, 18, 0.28); }
+
+.det-head { display: block; padding-top: 0; }
+.det-stage { position: relative; height: 176px; margin: 0 -16px 14px; overflow: hidden; border-bottom: 1.5px solid var(--ink); background: linear-gradient(#B9D0DB, #EDEBDA 70%, #DDD6BC 70.5%, #E6DFC8); }
+.det-stage .relief { position: absolute; left: 50%; bottom: -2px; width: 252px; height: 184px; margin-left: -126px; }
+.det-stage .locator { position: absolute; right: 12px; bottom: 10px; margin: 0; background: var(--paper); box-shadow: 0 0 0 1.5px var(--ink), 0 3px 0 rgba(36, 30, 18, 0.3); width: 74px; height: auto; }
+.det-stage .locator-state { fill: none; stroke: none; }
+.det-stage .det-plate-key { position: absolute; left: 16px; top: 10px; font-size: 11px; color: var(--ink-soft); }
+.det-head-text { padding-right: 0; }
+.det-stage-scene { height: 150px; }
+@media (min-width: 900px) { .det-stage .relief { width: 268px; height: 196px; margin-left: -134px; } .det-stage { height: 188px; } }
+
+/* ---------- the map ---------- */
+.map-relief { pointer-events: none; }
+.map-frame { box-shadow: 0 3px 0 rgba(36, 30, 18, 0.22); }
+.map-frame::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 4px var(--paper), inset 0 0 0 5px var(--ink); }
+.grat { opacity: 0.5; stroke: #8A6A38; }
+.divide { opacity: 0.95; stroke: #38688A; stroke-width: 1.6; }
+.road { opacity: 0.62; }
+.range-lbl { fill: #4A3413; opacity: 1; font-weight: 600; }
+.city text { opacity: 0.95; stroke: #EFE6CE; } .city rect { opacity: 0.85; }
+.mark-lbl, .start-lbl, .range-lbl { stroke: #EFE6CE; } .range-lbl { paint-order: stroke; stroke-width: 2.5px; }
+.mark-tri { stroke-width: 1.8; }
+/* on place sheets the action bar sits mid-page: it must not ride over the buttons under it */
+.det-cta:not(:last-child) { margin-bottom: 14px; }
+
+/* ---------- quests: patches on a sash ---------- */
+.quest { display: grid; grid-template-columns: 92px 1fr; gap: 14px; align-items: start; padding: 14px; border: 0; border-bottom: 1.5px solid var(--ink-faint); background: none; }
+.quest-list { gap: 0; border-top: 3px double var(--ink); border-bottom: 3px double var(--ink); }
+.quest:last-child { border-bottom: 0; }
+.quest-off, .quest-done { background: none; }
+.quest-top { padding-right: 0; justify-content: space-between; flex-wrap: nowrap; align-items: baseline; }
+.quest-title { font-size: 21px; line-height: 1.1; }
+.quest-top .season-badge { flex: none; }
+.quest-blurb { margin: 5px 0 0; }
+.quest-bar .quest-count { display: block; margin-top: 6px; font-size: 12.5px; color: var(--ink-soft); }
+.quest-count b { font-size: 15px; }
+.quest-hint { margin-top: 6px; font-family: var(--sans); font-size: 13px; }
+/* stamped across the foot of the patch, clear of the finds listed beside it */
+.quest .stamp { top: 84px; right: auto; left: 26px; font-size: 14px; background: var(--paper); }
+.patch { width: 92px; height: 92px; display: block; overflow: visible; }
+.p-shadow { fill: rgba(36, 30, 18, 0.24); } .p-rim { fill: #FBF5E3; stroke: var(--ink); stroke-width: 1.4; }
+.p-track, .p-thread { fill: none; stroke-width: 6; } .p-track { stroke: #DCCDA6; } .p-thread { stroke: var(--burgundy); }
+.p-field { fill: #EBCF8E; stroke: var(--ink); stroke-width: 1.2; } .p-stitch { fill: none; stroke: #FBF0D0; stroke-width: 1; stroke-dasharray: 3 2.4; }
+.p-art .e1 { fill: #FFFBEF; stroke: var(--burgundy); stroke-width: 1.7; stroke-linejoin: round; } .p-art .e2 { fill: #C48A4A; stroke: var(--burgundy); stroke-width: 1.5; stroke-linejoin: round; } .p-art .el { stroke: var(--burgundy); stroke-width: 1.8; } .p-art .ew { stroke-width: 2.6; stroke-dasharray: 5 4; } .p-art .en { stroke-width: 1.2; }
+.patch-on .p-field { fill: var(--mustard); } .patch-on .p-stitch { stroke: #F8E5B0; }
+.patch-on .e1 { fill: #FFFDF6; stroke: var(--burgundy); } .patch-on .e2 { fill: #8E3F42; stroke: var(--burgundy); } .patch-on .el { stroke: var(--burgundy); }
+.patch-done .p-field { fill: var(--burgundy); } .patch-done .p-stitch { stroke: var(--marigold); } .patch-done .p-thread { stroke: var(--marigold); } .patch-done .p-track { stroke: var(--burgundy); }
+.patch-done .e1 { fill: var(--marigold); stroke: #3D161F; } .patch-done .e2 { fill: var(--pink); stroke: #3D161F; } .patch-done .el { stroke: #F8E5B0; }
+.quest-off .p-field { fill: #EFE6CC; } .quest-off .p-art { opacity: 0.6; } .quest-off .p-stitch { stroke: #C9B68A; }
+@media (max-width: 360px) { .quest { grid-template-columns: 74px 1fr; gap: 10px; padding-inline: 4px; } .patch { width: 74px; height: 74px; } }
+
+/* a found leaf is pressed in full color; one still to find stays a pencil outline */
+.card-found .glyph { fill: #8FAE86; stroke-width: 1.6; }
+
+/* ---------- journal, first page ---------- */
+.journal-empty { border: 0; padding: 10px 8px 24px; }
+.open-journal { display: block; width: min(300px, 86%); margin: 0 auto 8px; }
+.oj-floor { fill: rgba(36, 30, 18, 0.16); } .oj-cover { fill: var(--terracotta); } .oj-page { fill: var(--card); stroke: #C9BB95; stroke-width: 1; }
+.oj-gutter { fill: rgba(74, 52, 22, 0.16); } .oj-gutter2 { fill: rgba(74, 52, 22, 0.1); } .oj-rule { fill: none; stroke: #B7CEDC; stroke-width: 1.4; }
+.oj-pencil { fill: #C48D2D; } .oj-pencil-lit { fill: var(--marigold); } .oj-wood { fill: #EBD3A4; } .oj-lead { fill: var(--ink); }
+
+/* ---------- panels and controls: card with an edge ---------- */
+.locpanel { box-shadow: inset 0 0 0 4px var(--ivory), inset 0 0 0 5.5px var(--ink), 0 3px 0 rgba(36, 30, 18, 0.22); }
+.pa-primary, .dir-btn, .lp-go { box-shadow: 0 3px 0 #10211A; }
+.pa-primary:active, .dir-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #10211A; }
+.tab.on svg { color: var(--ink); }
+.tab .tab-fill { fill: none; transition: fill 0.2s; }
+.tab.on .tab-fill { fill: var(--scene); }
+.app[data-scene="safety"] .tab.on .tab-fill { fill: var(--paper-3); }
+
+/* ---------- movement ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  /* the set stands up, back to front */
+  .dio .ly { animation: stand 0.75s var(--ease-out) backwards; animation-delay: calc(var(--i) * 0.07s); }
+  .dio .disc-rise { animation: disc-up 1.3s var(--ease-out) backwards; }
+  .title-card .tc-plaque { animation: plaque-in 0.5s var(--ease-out) 0.42s both; }
+  .scene-card { animation: card-in 0.45s var(--ease-out) 0.2s backwards; }
+  .rl-layer { animation: stack 0.42s var(--ease-out) backwards; animation-delay: calc(0.12s + var(--i) * 0.07s); }
+  .pick .rl-layer { animation: none; }
+  .flag { animation: wave 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: 0 50%; }
+  .clouds .c0 { animation: drift 46s ease-in-out infinite alternate; }
+  .clouds .c1 { animation: drift 62s ease-in-out infinite alternate-reverse; }
+  .birds { animation: fly 48s linear infinite; }
+  .star-field.s1 { animation: twinkle 5s ease-in-out infinite; }
+  .star-field.s2 { animation: twinkle 7s ease-in-out 2s infinite; }
+  .canoe { animation: paddle 40s ease-in-out infinite alternate; }
+  .fireglow { animation: flicker 3.4s ease-in-out infinite; }
+  .flame { animation: lick 0.9s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 100%; }
+  .smoke circle { animation: smoke 6s linear infinite; }
+  .smoke circle:nth-child(2) { animation-delay: -2s; } .smoke circle:nth-child(3) { animation-delay: -4s; }
+  .dragonfly path { animation: hover 7s ease-in-out infinite; }
+  .patch-done { animation: patch-on 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) backwards 0.15s; }
+  /* parallax where CSS can do it alone; elsewhere the set simply scrolls */
+  @supports (animation-timeline: scroll()) {
+    .dio .ly { animation: stand 0.75s var(--ease-out) backwards, parallax linear both; animation-timeline: auto, scroll(root); animation-range: normal, 0 320px; animation-delay: calc(var(--i) * 0.07s), 0s; }
+    .sheet .dio .ly { animation: stand 0.75s var(--ease-out) backwards; animation-timeline: auto; }
+  }
+}
+@keyframes stand { from { transform: translateY(46px); } }
+@keyframes parallax { to { translate: 0 calc((6 - var(--z)) * 9px); } }
+@keyframes disc-up { from { transform: translateY(54px); } }
+@keyframes card-in { from { transform: translateY(12px); opacity: 0; } }
+@keyframes stack { from { transform: translateY(-26px); opacity: 0; } }
+@keyframes wave { 0%, 100% { transform: skewY(0) scaleX(1); } 50% { transform: skewY(-7deg) scaleX(0.9); } }
+@keyframes drift { from { transform: translateX(-18px); } to { transform: translateX(26px); } }
+@keyframes fly { from { transform: translate(380px, 74px); } to { transform: translate(1040px, 40px); } }
+@keyframes twinkle { 50% { opacity: 0.35; } }
+@keyframes paddle { from { translate: -14px 0; } to { translate: 58px 0; } }
+@keyframes flicker { 0%, 100% { opacity: 1; } 40% { opacity: 0.8; } 60% { opacity: 0.95; } 75% { opacity: 0.74; } }
+@keyframes lick { to { transform: scale(0.86, 1.14); } }
+@keyframes smoke { 0% { transform: translate(0, 4px); opacity: 0; } 20% { opacity: 0.5; } 100% { transform: translate(9px, -40px); opacity: 0; } }
+@keyframes hover { 0%, 100% { translate: 0 0; } 30% { translate: 9px -5px; } 60% { translate: -6px 4px; } }
+@keyframes patch-on { from { transform: scale(1.25) rotate(-8deg); opacity: 0; } }
+.birds { transform: translate(560px, 58px); }

@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import App from "./App";
 import { AppBoundary } from "./components/ErrorBoundary";
 import "./index.css";
+import "./scenery.css";
 
 /* Sheets move focus to their Back button so keyboard and screen-reader users
    land there. Safari draws a focus ring for that even after a tap, so remember

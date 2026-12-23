@@ -1,3 +1,4 @@
+import { Scene } from "./Diorama";
 import { BeReady } from "./BeReady";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -59,11 +60,14 @@ export function PlaceDetail({ place, start, onClose }: Props) {
         </button>
       </div>
       <header className="det-head">
+        <div className="det-stage det-stage-scene">
+          <Scene set={place.kind === "color" ? "color" : "sky"} />
+          <Locator t={place} />
+        </div>
         <div className="det-head-text">
           <div className="det-eyebrow">{(place.kind === "color" ? "Fall color spot" : "Dark-sky site").toUpperCase()} · {place.sub.toUpperCase()}</div>
           <h2 id="det-name" className="det-name">{place.name}</h2>
         </div>
-        <Locator t={place} />
       </header>
       {place.kind === "color" ? <ColorBody place={place} top={top} /> : <SkySummary place={place} />}
       {place.kind === "sky" && <>{top}<SkyBody place={place} /></>}

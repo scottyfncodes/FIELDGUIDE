@@ -32,7 +32,7 @@ import { ChipSelect, DiffTag, ToggleChip, VerdictChip } from "../components/bits
 import { leafReports } from "../components/PlaceDetail";
 import { useActions } from "../components/PlaceSections";
 import { SpeciesArt, Tag } from "../components/atlasBits";
-import { RING_FT, TopoPlate } from "../components/TopoPlate";
+import { RING_FT, ReliefModel, TopoPlate } from "../components/TopoPlate";
 import { TitleCard } from "../components/TitleCard";
 
 const MONTH_NAME = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -299,7 +299,7 @@ export const Explore = forwardRef<ExploreHandle, Props>(function Explore(
 
   return (
     <>
-    <TitleCard month={month} date={now} place={origin?.label ?? null} radiusMi={radiusMi}
+    <TitleCard month={month} date={now} place={origin?.label ?? null} at={origin} radiusMi={radiusMi}
       counts={{ trails: found ? found.trails.length + found.atlas.length : null, color: COLORADO_LOCATIONS.length, sky: SITES.length }} />
     <div className="explore-top">
       <LocationPanel origin={origin} radiusMi={radiusMi} onOrigin={onOrigin} onRadius={onRadius} searching={disc.state === "loading"} />
@@ -559,13 +559,13 @@ export const Explore = forwardRef<ExploreHandle, Props>(function Explore(
             <section className="shelf" aria-labelledby="shelf-hd">
               <div className="shelf-head">
                 <h3 id="shelf-hd">In season this {MONTH_NAME[month - 1]} <Tag p="reference" /></h3>
-                <p>Best months from the atlas notes, best views first. Each ring is about {RING_FT} ft of climbing.</p>
+                <p>Best months from the atlas notes, best views first. Each layer is about {RING_FT} ft of climbing.</p>
               </div>
               <ul className="shelf-track">
                 {picks.map((t, i) => (
                   <li key={t.id} className="pick-item" style={{ ["--i" as string]: i }}>
                     <button type="button" className="pick" onClick={() => { setSel(t.id); openTrail(t.id); }}>
-                      <span className="pick-plate"><TopoPlate id={t.id} gain={t.gain} summit /></span>
+                      <span className="pick-plate"><ReliefModel id={t.id} gain={t.gain} /></span>
                       <span className="pick-where">{AREAS[t.area]?.label}{start ? ` · ${away(t.lat, t.lon)}` : ""}</span>
                       <span className="pick-name">{t.name}</span>
                       <span className="pick-meta"><DiffTag d={t.diff} /><span>{t.mi} mi · {t.gain.toLocaleString()} ft</span></span>
@@ -639,7 +639,7 @@ export const Explore = forwardRef<ExploreHandle, Props>(function Explore(
             Distances are straight lines; drive times are estimates, trail times are book-time estimates, and forecasts are for the trailhead.
             Roads, permits and closures change: check with the land manager and a real forecast before you go.
           </p>
-          <p>Your log, finds and photos stay on this device.</p>
+          <p>Map terrain: Natural Earth. Your log, finds and photos stay on this device.</p>
         </footer>
       </section>
     </div>

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { Log, StartPoint, Verdict } from "../data/types";
 import { CITIES, DIVIDE, INTERSTATES, NEIGHBORS, RANGE_LABELS, REGIONS, STATE } from "../data/geography";
 import { ringMiles } from "../lib/geo";
+import reliefUrl from "../assets/relief-co.webp";
 
 /* ============================================================
    THE QUAD SHEET
@@ -33,18 +34,6 @@ const HIT_PX = 24;
 const ZOOM_UI_W = 58;
 /* approx height of the selected-trail card docked over the bottom of the map (it wraps on phones) */
 const previewH = (w: number) => (w < 420 ? 180 : 130);
-
-/* Decorative quad-sheet contour texture, in world units (the v7 squiggles, re-fit to the state) */
-const CONTOURS = [
-  "M40,120 C120,90 180,140 260,110 C340,80 400,150 470,120",
-  "M60,190 C140,160 200,210 280,180 C360,150 420,220 500,190",
-  "M30,270 C110,240 190,290 270,255 C350,225 430,295 510,260",
-  "M80,340 C160,310 230,360 310,330 C390,300 460,365 540,335",
-  "M300,70 C380,45 440,95 520,70 C600,45 650,100 720,80",
-  "M480,300 C550,275 610,325 690,295",
-  "M150,415 C230,390 300,435 380,410 C460,385 530,435 610,410",
-];
-const CONTOUR_T = `translate(${S_LEFT} ${S_TOP}) scale(${S_W / 760} ${S_H / 470})`;
 
 const pathOf = (pts: [number, number][]) =>
   pts.map(([lon, lat], i) => `${i ? "L" : "M"}${wx(lon).toFixed(1)},${wy(lat).toFixed(1)}`).join(" ");
@@ -549,11 +538,8 @@ export const AtlasMap = forwardRef<AtlasMapHandle, Props>(function AtlasMap(
         <rect x="0" y="0" width={w} height={h} className="map-paper-out" />
         <g transform={G}>
           <rect x={S_LEFT} y={S_TOP} width={S_W} height={S_H} className="map-state" />
-          <g className="contours">
-            <g transform={CONTOUR_T}>
-              {CONTOURS.map((d, i) => <path key={i} d={d} className="contour" vectorEffect="non-scaling-stroke" />)}
-            </g>
-          </g>
+          {/* real terrain (Natural Earth); it fades as you zoom past what it can resolve */}
+          <image href={reliefUrl} x={S_LEFT} y={S_TOP} width={S_W} height={S_H} preserveAspectRatio="none" className="map-relief" style={{ opacity: Math.max(0.3, 0.86 - Math.max(0, view.k - 1.8) * 0.13) }} />
           {[-108, -107, -106, -105, -104, -103].map((ln) => (
             <line key={ln} x1={wx(ln)} y1={S_TOP} x2={wx(ln)} y2={S_BOTTOM} className="grat" vectorEffect="non-scaling-stroke" />
           ))}

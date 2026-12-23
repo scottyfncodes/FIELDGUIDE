@@ -1,3 +1,5 @@
+import { SceneHead } from "../components/Diorama";
+import { Specimen } from "../components/Specimens";
 import { useEffect, useMemo, useState } from "react";
 import { SPECIES, speciesById } from "../data/species";
 import type { Group } from "../data/species";
@@ -69,17 +71,18 @@ export function Identify({ at, near, onDone }: { at: PlaceRef | null; near: Orig
     return (
       <div className="screen identify">
         <section className="id-start">
-          <p className="screen-eyebrow" aria-hidden="true">No. 2 · Nature ID</p>
-          <h2 className="screen-title">What did you find?</h2>
+          <SceneHead set="identify" eyebrow="No. 2 · Nature ID" eyebrowHidden title="What did you find?" />
           <p className="screen-lede">Pick what it is. Plants go through the field key; birds, insects and other animals start from your photo and the sightings recorded around you.</p>
           {out && <p className="context-line">Saving to your outing at <b>{placeByRef(out.placeRef)?.name ?? "an unnamed place"}</b>.</p>}
           {!out && at && <p className="context-line">At <b>{placeByRef(at)?.name}</b>.</p>}
           <div className="kind-pick" role="group" aria-label="What kind of thing">
             <button type="button" className="kind-btn kind-plant" onClick={() => setKind("plant")}>
+              <Specimen kind="plant" />
               <b>Plant</b><small>Trees, shrubs and wildflowers. Field key, {SPECIES.length} Colorado species</small>
             </button>
             {WILD_GROUPS.map((g) => (
               <button key={g.key} type="button" className={"kind-btn kind-" + g.key} onClick={() => setKind(g.key)}>
+                <Specimen kind={g.key} />
                 <b>{g.label}</b><small>{g.hint}</small>
               </button>
             ))}
