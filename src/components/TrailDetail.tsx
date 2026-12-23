@@ -8,7 +8,8 @@ import { NearbyWildlife } from "./Wildlife";
 import { MONTH_LBL, currentMonth, inSeason } from "../lib/season";
 import { bookHours, fmtHours, standing } from "../lib/trails";
 import { TRAILS } from "../data/trails";
-import { RING_FT, TopoPlate, ringsFor } from "./TopoPlate";
+import reliefUrl from "../assets/relief-co.webp";
+import { RING_FT, ReliefModel, ringsFor } from "./TopoPlate";
 import { Tag } from "./atlasBits";
 import { verdict } from "../lib/weather";
 import { DiffTag, RatingInput, Stars, VerdictChip } from "./bits";
@@ -22,6 +23,7 @@ export function Locator({ t }: { t: { lat: number; lon: number } }) {
   const ly = (lat: number) => ((STATE.north - lat) / (STATE.north - STATE.south)) * H;
   return (
     <svg className="locator" viewBox={`-2 -2 ${W + 4} ${H + 4}`} width={W + 4} height={H + 4} aria-hidden="true">
+      <image href={reliefUrl} x="0" y="0" width={W} height={H} preserveAspectRatio="none" />
       <rect x="0" y="0" width={W} height={H} className="locator-state" />
       {/* Denver, for reference */}
       <rect x={lx(-104.99) - 1.5} y={ly(39.74) - 1.5} width="3" height="3" className="locator-city" />
@@ -104,7 +106,11 @@ export function TrailDetail({ t, area, start, w, p, onPatch, onClose, onShowOnMa
       {shareMsg && <div className="det-toast" role="status">{shareMsg}</div>}
 
       <header className="det-head">
-        <TopoPlate id={t.id} gain={t.gain} className="det-plate" summit draw />
+        <div className="det-stage">
+          <ReliefModel id={t.id} gain={t.gain} />
+          <p className="det-plate-key">{ringsFor(t.gain)} {ringsFor(t.gain) === 1 ? "layer" : "layers"} · ~{RING_FT} ft of climb each</p>
+          <Locator t={t} />
+        </div>
         <div className="det-head-text">
           <div className="det-eyebrow">
             {[region?.label, area?.label].filter(Boolean).join(" · ").toUpperCase()}
@@ -112,8 +118,6 @@ export function TrailDetail({ t, area, start, w, p, onPatch, onClose, onShowOnMa
           <h2 id="det-name" className="det-name">{t.name}</h2>
           <div className="det-th">{t.th}</div>
         </div>
-        <Locator t={t} />
-        <p className="det-plate-key">{ringsFor(t.gain)} {ringsFor(t.gain) === 1 ? "ring" : "rings"} · ~{RING_FT} ft of climb each</p>
       </header>
 
       {/* the four numbers people decide on */}

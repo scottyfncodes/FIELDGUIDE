@@ -125,7 +125,6 @@ html[data-input="touch"] button:focus-visible { outline: none; }
 .map-state { fill: var(--paper-2); }
 .map-border { fill: none; stroke: var(--ink); stroke-width: 1.6; }
 .grat { stroke: var(--contour); stroke-width: 0.6; opacity: 0.35; stroke-dasharray: 2 4; }
-.contour { fill: none; stroke: var(--contour); stroke-width: 0.9; opacity: 0.35; }
 .divide { fill: none; stroke: var(--water); stroke-width: 1.4; stroke-dasharray: 7 4; opacity: 0.75; }
 .road { fill: none; stroke: var(--road); stroke-width: 1.6; opacity: 0.45; }
 .ring { fill: none; stroke: var(--water); stroke-width: 1; stroke-dasharray: 5 4; opacity: 0.55; }
@@ -749,12 +748,11 @@ h3 .prov { margin-left: 6px; }
 .tally-row dt { font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--contour-text); }
 .tally-row dd { margin: 2px 0 0; font-size: 26px; font-weight: 900; font-stretch: 80%; color: var(--pine); line-height: 1; }
 .tally-row dd small { font-size: 14px; font-weight: 600; color: var(--ink-soft); }
-.progress, .quest-bar { height: 8px; background: var(--paper-3); border: 1px solid var(--ink-faint); }
-.progress span, .quest-bar span { display: block; height: 100%; background: var(--pine); }
+.progress { height: 8px; background: var(--paper-3); border: 1px solid var(--ink-faint); }
+.progress span { display: block; height: 100%; background: var(--pine); }
 .outing-now { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; padding: 10px 12px; border: 2px solid var(--quadred); background: var(--paper-2); }
 .outing-now b { font-size: 17px; }
 .journal-empty { text-align: center; padding: 28px 8px; border: 2px dashed var(--ink-faint); }
-.je-glyph { width: 72px; height: 72px; color: var(--contour); }
 .journal-empty h3 { margin: 6px 0; font-size: 22px; font-weight: 900; font-stretch: 80%; color: var(--pine); }
 .journal-empty p { margin: 0 auto; max-width: 420px; color: var(--ink-soft); }
 .card-group { margin-top: 14px; }
@@ -878,20 +876,6 @@ h3 .prov { margin-left: 6px; }
 .plate-ring { fill: none; stroke: var(--contour); stroke-width: 2.2; stroke-linejoin: round; }
 .plate-index { stroke: var(--contour-text); stroke-width: 3.6; }
 .plate-summit { fill: var(--quadred); }
-.plate-draw .plate-ring {
-  stroke-dasharray: 1; stroke-dashoffset: 1;
-  animation: ink-ring 0.9s var(--ease-out) forwards;
-  animation-delay: calc(0.12s + var(--i) * 0.07s);
-}
-@keyframes ink-ring { to { stroke-dashoffset: 0; } }
-
-/* map: the contours ink themselves in when the sheet opens */
-.contour { animation: ink-draw 1.6s var(--ease-out) 0.1s both; }
-@keyframes ink-draw {
-  from { stroke-dasharray: 2400 2400; stroke-dashoffset: 2400; }
-  to { stroke-dasharray: 2400 0; stroke-dashoffset: 0; }
-}
-
 /* sheet collar above the map, like the margin of a quad */
 .collar {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -986,12 +970,9 @@ h3 .prov { margin-left: 6px; }
   position: relative; overflow: hidden; display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 10px 12px;
   margin: 0 -16px; padding: 22px 16px 12px; background: var(--paper-2); border-bottom: 2px solid var(--ink);
 }
-.det-head > :not(.det-plate) { position: relative; z-index: 1; }
+.det-head > * { position: relative; z-index: 1; }
 .det-head-text { grid-column: 1 / -1; padding-right: 40px; }
 .det-name { font-size: clamp(32px, 10vw, 46px); text-wrap: balance; }
-.det-plate { position: absolute; right: -52px; top: -34px; width: 230px; height: 230px; opacity: 0.6; z-index: 0; }
-.det-plate .plate-ring { stroke-width: 0.8; }
-.det-plate .plate-index { stroke-width: 1.5; }
 .det-head .locator { grid-row: 2; grid-column: 2; margin: 0; background: var(--paper); }
 .det-plate-key {
   grid-row: 2; grid-column: 1; margin: 0; align-self: end;
@@ -1064,7 +1045,6 @@ h3 .prov { margin-left: 6px; }
   .shelf { margin: 14px 0 4px; }
   .shelf-head { padding: 0 2px; }
   .shelf-track { padding: 12px 2px; scroll-padding: 0 2px; }
-  .det-plate { width: 260px; height: 260px; }
 }
 @media (max-width: 380px) {
   .row-plate { width: 40px; height: 40px; }
@@ -1119,19 +1099,6 @@ h3 .prov { margin-left: 6px; }
   position: relative; overflow: hidden; height: clamp(100px, 14svh, 144px); text-align: center;
   background: var(--powder); border-bottom: 3px double var(--ink);
 }
-.tc-sky { position: absolute; inset: 0; }
-.tc-sun {
-  position: absolute; left: 50%; bottom: 42px; width: 54px; height: 54px; margin-left: -27px;
-  border-radius: 50%; background: var(--marigold);
-  box-shadow: 0 0 0 6px var(--powder), 0 0 0 7.5px rgba(36, 30, 18, 0.3);
-}
-.tc-range { position: absolute; left: 50%; bottom: 24px; margin-left: -700px; overflow: visible; }
-.tc-far { fill: var(--celadon); stroke: var(--ink); stroke-width: 1; stroke-linejoin: round; }
-.tc-mid { fill: var(--sage); stroke: var(--ink); stroke-width: 1; stroke-linejoin: round; }
-.tc-pine { fill: var(--forest); }
-.tc-flag { fill: var(--quadred); stroke: var(--ink); stroke-width: 1; stroke-linejoin: round; }
-.tc-tent { fill: var(--ivory); stroke: var(--ink); stroke-width: 1; stroke-linejoin: round; }
-.tc-band { position: absolute; left: 0; right: 0; bottom: 0; height: 25px; background: var(--forest); border-top: 1px solid var(--ink); }
 .tc-eyebrow {
   position: absolute; left: 0; right: 0; top: 9px; margin: 0;
   font-family: var(--mono); font-size: 12px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink);
@@ -1150,10 +1117,8 @@ h3 .prov { margin-left: 6px; }
 .tc-counts { margin-top: 2px !important; font-family: var(--mono); font-size: 12px; letter-spacing: 0; color: var(--ink-soft); white-space: nowrap; }
 .tc-counts i { font-style: normal; font-size: 7px; vertical-align: 1px; margin: 0 2px; color: var(--terracotta); }
 @media (prefers-reduced-motion: no-preference) {
-  .tc-sun { animation: sun-up 1.2s var(--ease-out) both; }
   .tc-plaque { animation: plaque-in 0.5s var(--ease-out) 0.3s both; }
 }
-@keyframes sun-up { from { transform: translateY(30px); } }
 @keyframes plaque-in { from { transform: translate(-50%, 10px); opacity: 0; } }
 /* the date line only where the card has room for it above the summit */
 @media (max-width: 899px) and (max-height: 900px) { .tc-eyebrow { display: none; } }
@@ -1228,7 +1193,6 @@ h3 .prov { margin-left: 6px; }
 .quest-done { border-left-color: var(--burgundy); }
 .quest-off { border-left-color: var(--paper-3); }
 .quest-title { color: var(--forest); }
-.quest-bar span { background: var(--burgundy); }
 .q-item { border-color: var(--burgundy); color: var(--burgundy); }
 
 /* ---------- sheets: each one opens on its own color ---------- */
@@ -1251,8 +1215,6 @@ h3 .prov { margin-left: 6px; }
 @media (min-width: 900px) {
   .title-card { height: 176px; }
   .tc-eyebrow { top: 14px; }
-  .tc-sun { bottom: 52px; width: 84px; height: 84px; margin-left: -42px; }
-  .tc-range { transform: scale(1.25); transform-origin: 50% 100%; }
   .tc-plaque { bottom: 10px; padding: 8px 22px 7px; }
 }
 
@@ -1492,9 +1454,6 @@ h3 .prov { margin-left: 6px; }
   .tc-c:first-child { display: block; }
   .tc-counts i:first-of-type { display: none; }
   .title-card { height: clamp(116px, 16svh, 160px); }
-  .tc-sun { bottom: 58px; }
-  .tc-range { bottom: 40px; }
-  .tc-band { height: 41px; }
 }
 .tc-c { white-space: nowrap; }
 @media (max-width: 359px) { .tab { font-size: 10.5px; letter-spacing: 0; } .tab span { white-space: nowrap; } }

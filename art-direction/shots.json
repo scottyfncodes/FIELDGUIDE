@@ -1,6 +1,6 @@
 {"version": 1, "product": "app", "viewports": ["phone", "desktop"], "shots": [
   {"id": "explore", "name": "Explore, first open", "kind": "title", "moment": "title-card", "steps": [],
-   "wait_for": {"selector": ".title-card .tc-range", "timeout_ms": 8000}},
+   "wait_for": {"selector": ".title-card .dio-home", "timeout_ms": 8000}},
   {"id": "nature-id", "name": "Nature ID chooser", "kind": "screen", "steps": [{"goto": "#identify"}],
    "wait_for": {"text": "What did you find?", "timeout_ms": 8000}},
   {"id": "journal-empty", "name": "Field Journal, empty state", "kind": "screen", "steps": [{"goto": "#atlas"}],

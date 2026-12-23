@@ -1,3 +1,4 @@
+import { SceneHead } from "../components/Diorama";
 import { useEffect, useRef, useState } from "react";
 import { ARTICLES, BANDAGE_STEPS, EMERGENCY_NUMBERS, EMERGENCY_ORGS, FIRST_AID_MYTHS, QUICK_REF, SPLINT_STEPS, TRIAGE } from "../data/safety/sos";
 import type { ResultNode, TriageNode } from "../data/safety/types";
@@ -90,8 +91,7 @@ function Index({ go, saved }: { go: Go; saved: string[] }) {
   const routeOf = (ref: string) => { const [k, id] = ref.split(":"); return { [k]: id }; };
   return (
     <div className="screen sa-index">
-      <p className="screen-eyebrow">General reference · works offline</p>
-      <h2 className="screen-title">Safety &amp; Survival</h2>
+      <SceneHead set="safety" eyebrow="General reference · works offline" title="Safety &amp; Survival" />
       <p className={"sa-status" + (online ? "" : " off")} role="status">
         {!online ? "You're offline. Everything here except live conditions still works."
           : offlineReady ? "Saved on this device: the guide opens with no signal."

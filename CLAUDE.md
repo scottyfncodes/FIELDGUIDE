@@ -11,7 +11,12 @@ block, set by `data-scene` (`--scene`, `--scene-ink`, `--scene-accent`, `--scene
 and mustard, My Atlas and plants sage and terracotta, Quests mustard and burgundy, fall-color
 places burgundy and dusty pink, dark skies night and powder, Safety ink and paper with quad-red
 kept for calling for help and severe results. Favor centered, symmetrical
-compositions and double rules. Keep new UI in that voice. Foliage colors mean foliage
+compositions and double rules. The scenery is cut paper: layered SVG sets (`Diorama.tsx`), relief
+models (`TopoPlate.tsx`), specimens and quest patches, all colored and animated in `scenery.css`.
+Lift a layer with an offset copy, not a filter or blend mode; animate only transform, translate and
+opacity. What scenery says must be true: the home set is lit by the real Sun and Moon, a relief
+model has one layer per ~500 ft of listed climb, a patch's thread is quest progress, and the map's
+terrain is real (`scripts/make-textures.py`). Keep new UI in that voice. Foliage colors mean foliage
 status; don't reuse them for anything else.
 
 Run `npm run check` (typecheck, unit tests, build, e2e) before pushing.
