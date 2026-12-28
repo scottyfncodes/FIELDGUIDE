@@ -15,6 +15,13 @@ export const BIRDS = [
 const HILL = terrainPng((x, y) => 1900 + 260 * Math.sin((x / 256) * Math.PI * 2) * Math.sin((y / 256) * Math.PI * 2));
 const GROUND = Buffer.from(groundTile());
 
+/** Starts the app with a search point already chosen. */
+export const PLACES = {
+  denver: { key: "place", label: "Denver", lat: 39.74, lon: -104.99 },
+  portland: { key: "place", label: "Portland, Oregon", lat: 45.52, lon: -122.68 },
+};
+export const startAt = (page: Page, p: keyof typeof PLACES) => page.addInitScript((s) => localStorage.setItem("co-trail-start-v1", JSON.stringify(s)), PLACES[p]);
+
 export async function stubNetwork(page: Page, errors: string[]) {
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
@@ -41,6 +48,7 @@ export async function stubNetwork(page: Page, errors: string[]) {
     : r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "not_configured" }) }));
   await ctx.route("https://api.open-meteo.com/**", (r) => {
     if (r.request().url().includes("/v1/elevation")) return r.fulfill({ contentType: "application/json", body: JSON.stringify(sourceResponse(r.request().url())) });
+    if (r.request().url().includes("timezone=auto")) return r.fulfill({ contentType: "application/json", body: JSON.stringify({ timezone: "America/Los_Angeles" }) });
     const n = new URL(r.request().url()).searchParams.get("latitude")!.split(",").length;
     const day = (i: number) => ({ daily: {
       temperature_2m_max: [i % 7 === 0 ? 96 : 70], temperature_2m_min: [44], wind_speed_10m_max: [8],
@@ -66,6 +74,12 @@ export async function stubNetwork(page: Page, errors: string[]) {
     else if (u.pathname.includes("species_counts")) body = { results: [
       { count: 375, taxon: { id: 49647, name: "Leucocrinum montanum", preferred_common_name: "common starlily" } },
       { count: 210, taxon: { id: 1592845, name: "Pinus scopulorum", preferred_common_name: "Rocky Mountains Ponderosa Pine" } },
+    ] };
+    else if (u.pathname.endsWith("/places/nearby")) body = { results: { standard: [{ name: "United States", admin_level: 0 }, { name: "Oregon", admin_level: 10 }] } };
+    else if (u.searchParams.get("interval") === "week_of_year") body = { results: { week_of_year: Object.fromEntries(Array.from({ length: 53 }, (_, i) => [i + 1, Math.max(2, 60 - 12 * Math.abs(i + 1 - 43))])) } };
+    else if (u.pathname.endsWith("/observations")) body = { results: [
+      { id: 1, observed_on: "2026-10-20", geojson: { coordinates: [-122.6, 45.6] }, taxon: { name: "Acer circinatum", preferred_common_name: "vine maple" } },
+      { id: 2, observed_on: "2026-10-22", geojson: { coordinates: [-122.9, 45.4] }, taxon: { name: "Fraxinus latifolia", preferred_common_name: "Oregon ash" } },
     ] };
     else if (u.pathname.includes("histogram")) body = { results: { month_of_year: { 1: 1, 2: 1, 3: 3, 4: 3, 5: 6, 6: 14, 7: 14, 8: 11, 9: 13, 10: 7, 11: 1, 12: 1 } } };
     else body = { results: [{ id: 54840, name: "Populus tremuloides", preferred_common_name: "quaking aspen", wikipedia_summary: "<b>Populus tremuloides</b> is a deciduous tree.", wikipedia_url: "http://en.wikipedia.org/wiki/Populus_tremuloides", default_photo: photo }] };

@@ -14,7 +14,8 @@ import type { Origin } from "../lib/discover";
    nothing ever falls back to a town we picked. */
 interface Props {
   origin: Origin | null;
-  radiusMi: number;
+  /** null hides the radius choice (it only applies to the trail search) */
+  radiusMi: number | null;
   onOrigin: (o: Origin) => void;
   onRadius: (mi: number) => void;
   /** a search is running for the current origin */
@@ -88,7 +89,7 @@ export function LocationPanel({ origin, radiusMi, onOrigin, onRadius, searching 
         </div>
       ) : (
         <>
-          <h2 className="lp-title">Find trails near…</h2>
+          <h2 className="lp-title">Explore near…</h2>
           <button type="button" className="lp-locate" onClick={useMine} disabled={locBusy}>
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
               <circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" />
@@ -97,7 +98,7 @@ export function LocationPanel({ origin, radiusMi, onOrigin, onRadius, searching 
             </svg>
             <span>{locBusy ? "Finding you…" : "Use my location"}</span>
           </button>
-          <p className="lp-why">Your device will ask first. To find trails, the public map services get your position rounded to about 1 km; the exact point is used only on this device, to measure distances, and saved only here.</p>
+          <p className="lp-why">Your device will ask first. To find what's around you, the public map and nature services get your position rounded to about 1 km; the exact point is used only on this device, to measure distances, and saved only here.</p>
           <div className="lp-or" aria-hidden="true"><span>or</span></div>
           <form className="lp-form" onSubmit={search} role="search">
             <label htmlFor="lp-q" className="sr-only">Address or place</label>
@@ -132,7 +133,7 @@ export function LocationPanel({ origin, radiusMi, onOrigin, onRadius, searching 
         </div>
       )}
 
-      {origin && (
+      {origin && radiusMi != null && (
         <div className="lp-radius" role="radiogroup" aria-label="Search radius">
           <span className="lp-radius-lbl">Within</span>
           {RADIUS_PRESETS.map((r) => (

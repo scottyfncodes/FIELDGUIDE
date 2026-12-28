@@ -78,7 +78,7 @@ export default function App() {
   }, []);
   const chooseRadius = useCallback((r: number) => { setRadius(r); saveKey(RADIUS_KEY, r); }, []);
 
-  /* ---- forecast: fetched automatically once a day-ish, refreshable ---- */
+  /* ---- forecast for the Colorado collection's trailheads: asked for once, when one of them is on screen ---- */
   const refreshWeather = useCallback(async () => {
     setWxBusy(true); setWxErr(null);
     try {
@@ -91,7 +91,8 @@ export default function App() {
       setWxBusy(false);
     }
   }, []);
-  useEffect(() => { if (!wx) refreshWeather(); }, []);
+  const askedWx = useRef(!!wx);
+  const needWx = useCallback(() => { if (!askedWx.current) { askedWx.current = true; refreshWeather(); } }, [refreshWeather]);
 
   const toast = useCallback((m: string) => {
     setToastMsg(m);
@@ -141,6 +142,9 @@ export default function App() {
   const species = sheet?.type === "species" ? speciesById(sheet.id) : undefined;
   const taxonId = sheet?.type === "taxon" && /^\d+$/.test(sheet.id) ? Number(sheet.id) : null;
   const foundId = sheet?.type === "found" ? sheet.id : null;
+  const collection = route.tab === "explore" && route.params.list === "colorado";
+  useEffect(() => { if (trail || collection) needWx(); }, [trail, collection, needWx]);
+  const openCollection = useCallback((open: boolean) => { nav.go({ tab: "explore", sheet: null, params: open ? { list: "colorado" } : {} }); window.scrollTo({ top: 0 }); }, [nav]);
   const sheetOpen = !!(trail || (place && place.kind !== "trail" && place.kind !== "found") || species || taxonId || foundId ||
     sheet?.type === "obs" || sheet?.type === "guide" || sheet?.type === "outing");
 
@@ -157,13 +161,10 @@ export default function App() {
   const showOnMap = (id: string) => {
     const t = TRAIL_BY_ID.get(id);
     returnFocus.current = null;
-    nav.go({ tab: "explore", sheet: null }, { replace: true });
-    if (t) requestAnimationFrame(() => exploreRef.current?.showOnMap(t, "trail"));
+    nav.go({ tab: "explore", sheet: null, params: { list: "colorado" } }, { replace: true });
+    if (t) requestAnimationFrame(() => exploreRef.current?.showOnMap(t));
   };
 
-  const doneCount = TRAILS.filter((t) => log[t.id]?.done).length;
-  const wxTime = wx && new Date(wx.ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  const wxLabel = wxBusy ? "Updating" : wx ? wxTime : wxErr ? "Retry" : "Forecast";
   const behindSheet = sheetOpen ? ({ inert: "" } as Record<string, string>) : {};
   const out = activeOuting(atlas);
   const outPlace = placeByRef(out?.placeRef);
@@ -185,18 +186,6 @@ export default function App() {
             <span className="brand-mark" aria-hidden="true">▲</span>
             <h1>Field Guide</h1>
           </div>
-          {route.tab === "explore" && (
-            <div className="appbar-right">
-              {/* the log covers the curated atlas classics, so the count says so (search results can run to hundreds) */}
-              <span className="tally" aria-label={`${doneCount} of ${TRAILS.length} atlas classics hiked`}>
-                <b>{doneCount}</b>/{TRAILS.length} classics<span className="tally-word"> hiked</span>
-              </span>
-              <button type="button" className="wx-btn" onClick={refreshWeather} disabled={wxBusy}
-                aria-label={wxBusy ? "Loading forecast" : wx ? `Forecast from ${wxTime}. Refresh` : "Load today's forecast"}>
-                <span className={"wx-ico" + (wxBusy ? " spin" : "")} aria-hidden="true">↻</span> {wxLabel}
-              </button>
-            </div>
-          )}
         </header>
 
         {out && (
@@ -213,14 +202,15 @@ export default function App() {
           <div hidden={route.tab !== "explore"}>
             <ErrorBoundary resetKey={route.tab} fallback={screenCrash}>
             <Explore ref={exploreRef} log={log} patchLog={patchLog} origin={origin} onOrigin={chooseOrigin}
-              radiusMi={radius} onRadius={chooseRadius} wx={wx} wxErr={wxErr} onRetryWx={refreshWeather}
+              radiusMi={radius} onRadius={chooseRadius} wx={wx} wxErr={wxErr} wxBusy={wxBusy} onRetryWx={refreshWeather} onNeedWx={needWx}
+              collection={collection} onCollection={openCollection}
               openTrailId={trail?.id ?? null} />
             </ErrorBoundary>
           </div>
           <ErrorBoundary resetKey={here} fallback={screenCrash}>
           {route.tab === "identify" && <Identify at={(placeByRef(route.params.at)?.ref) ?? null} near={origin} onDone={() => { nav.go({ tab: "atlas", sheet: null, params: {} }, { replace: true }); window.scrollTo({ top: 0 }); }} />}
-          {route.tab === "atlas" && <Atlas log={log} />}
-          {route.tab === "quests" && <Quests />}
+          {route.tab === "atlas" && <Atlas log={log} near={origin} />}
+          {route.tab === "quests" && <Quests near={origin} />}
           {route.tab === "safety" && <Safety params={route.params} origin={origin}
             go={(params, o) => nav.go({ tab: "safety", sheet: null, params }, o)} />}
           </ErrorBoundary>
@@ -264,7 +254,7 @@ export default function App() {
               {place && place.kind !== "trail" && place.kind !== "found" && <PlaceDetail key={place.ref} place={place} start={start} onClose={closeSheet} />}
               {foundId && <FoundTrailDetail key={foundId} id={foundId} origin={origin} onClose={closeSheet} />}
               {taxonId && <TaxonPage key={taxonId} id={taxonId} near={origin} onClose={closeSheet} />}
-              {species && <SpeciesPage key={species.id} s={species} onClose={closeSheet} />}
+              {species && <SpeciesPage key={species.id} s={species} near={origin} onClose={closeSheet} />}
               {sheet?.type === "guide" && <GuideIndex onClose={closeSheet} />}
               {sheet?.type === "obs" && <ObservationSheet key={sheet.id} id={sheet.id} onClose={closeSheet} />}
               {sheet?.type === "outing" && <OutingSheet key={sheet.id} id={sheet.id} onClose={closeSheet} />}

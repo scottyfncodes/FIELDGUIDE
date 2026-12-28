@@ -220,12 +220,14 @@ describe("Safety & Survival in the app", () => {
     window.location.hash = "#safety&topic=live";
     const user = userEvent.setup();
     render(<App />);
-    const before = vi.mocked(fetch).mock.calls.length;
+    const checks = () => vi.mocked(fetch).mock.calls.filter(([u]) => /weather\.gov|air-quality|earthquake|firms|wfigs|nifc/i.test(String(u))).length;
+    const before = checks();
     await user.click(sa().getByRole("button", { name: /use my location/i }));
     expect(await sa().findByRole("alert")).toHaveProperty("textContent", expect.stringMatching(/location is off for this site, so nothing was checked/i));
-    expect(vi.mocked(fetch).mock.calls.length).toBe(before);
+    expect(checks()).toBe(before);
     await user.click(sa().getByRole("button", { name: /check denver, colorado/i }));
     expect((await sa().findAllByText(/this is not an all-clear/i)).length).toBe(4);
+    expect(checks()).toBeGreaterThan(before);
   });
 
   it("an old saved answer is shown with its age and marked stale", async () => {

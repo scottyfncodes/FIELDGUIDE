@@ -4,7 +4,7 @@ import { SPECIES } from "../../src/data/species";
 import { QUESTS } from "../../src/lib/quests";
 import { addObservation, endOuting, getAtlas, reloadAtlas, removeObservation, startOuting } from "../../src/lib/atlas";
 import type { NewObservation } from "../../src/lib/atlas";
-import { fetchMonths, fetchNearby, fetchTaxon, parseNearby, stripHtml } from "../../src/lib/inat";
+import { fetchNearby, fetchTaxon, parseNearby, stripHtml } from "../../src/lib/inat";
 import { tonightAt } from "../../src/lib/tonight";
 
 const top = (m: ReturnType<typeof rankMatches>) => m[0].species.id;
@@ -156,13 +156,7 @@ describe("iNaturalist client", () => {
   it("returns null on network failure instead of inventing data", async () => {
     const f = vi.fn(async () => { throw new Error("offline"); });
     expect(await fetchTaxon(1, f as unknown as typeof fetch)).toBeNull();
-    expect(await fetchMonths(1, f as unknown as typeof fetch)).toBeNull();
     expect(await fetchNearby(39, -105, 3, f as unknown as typeof fetch)).toBeNull();
-  });
-
-  it("reads the Colorado month histogram January first", async () => {
-    const f = ok({ results: { month_of_year: { 1: 5, 2: 0, 3: 0, 4: 0, 5: 0, 6: 10, 7: 20, 8: 0, 9: 0, 10: 0, 11: 0, 12: 1 } } });
-    expect(await fetchMonths(9, f as unknown as typeof fetch)).toEqual([5, 0, 0, 0, 0, 10, 20, 0, 0, 0, 0, 1]);
   });
 
   it("parses nearby species counts and skips malformed rows", () => {
@@ -174,11 +168,11 @@ describe("iNaturalist client", () => {
 
 describe("tonight's sky (LOOKUP astronomy)", () => {
   it("gives an ordered sunset, darkness and sunrise for a Colorado site", () => {
-    const t = tonightAt(37.7325, -105.512, new Date("2026-10-28T20:00:00Z"));
+    const t = tonightAt(37.7325, -105.512, "America/Denver", new Date("2026-10-28T20:00:00Z"));
     expect(t.sunset).not.toBeNull();
     expect(t.sunset! < t.darkStart! && t.darkStart! < t.darkEnd! && t.darkEnd! < t.sunrise!).toBe(true);
     expect(t.illumination).toBeGreaterThanOrEqual(0);
     expect(t.illumination).toBeLessThanOrEqual(1);
-    expect(t.moonFreeMinutes).toBeLessThanOrEqual((t.darkEnd! - t.darkStart!) / 60000 + 10);
+    expect(t.moonFreeMinutes).toBeLessThanOrEqual((t.darkEnd! - t.darkStart!) / 60000 + 1);
   });
 });

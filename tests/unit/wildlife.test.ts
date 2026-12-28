@@ -38,7 +38,7 @@ describe("photo identification: honest about uncertainty", () => {
     const v = parseVision({ ...answer(), photo: { usable: true, issues: ["no_animal"] } })!;
     expect(v.candidates).toEqual([]);
     expect(v.photo.usable).toBe(false);
-    expect(verdictLine(v)).toMatch(/no animal/i);
+    expect(verdictLine(v)).toMatch(/nothing stood out/i);
   });
 
   it("a blurry, distant or dark photo can't produce a 'likely' match", () => {
@@ -117,18 +117,23 @@ describe("wildlife from iNaturalist", () => {
   /* statuses as iNaturalist returned them when checked live */
   const st = (status: string, place: string | null, iucn: number, geoprivacy: string | null = null) =>
     ({ authority: "NatureServe", status, place: place ? { display_name: place } : null, iucn, geoprivacy });
-  it("counts only statuses for Colorado, the US or worldwide: rare elsewhere isn't at risk here", () => {
-    const lynx = parseWildTaxon({ id: 41974, name: "Lynx canadensis", conservation_statuses: [st("S4", "Alaska, US", 20), st("S1", "Colorado, US", 50), st("SX", "Indiana, US", 70)] })!;
-    const bear = parseWildTaxon({ id: 41638, name: "Ursus americanus", conservation_statuses: [st("S1", "North Dakota, US", 50), st("S3S4", "Oklahoma, US", 30)] })!;
-    const bluebird = parseWildTaxon({ id: 12936, name: "Sialia currucoides", conservation_statuses: [{ authority: "IUCN Red List", status: "LC", place: null, iucn: 10 }, st("S2B", "Yukon, CA", 40)] })!;
+  const colorado = ["United States", "Colorado"];
+  it("counts only statuses for where the person is, or worldwide: rare elsewhere isn't at risk here", () => {
+    const lynx = parseWildTaxon({ id: 41974, name: "Lynx canadensis", conservation_statuses: [st("S4", "Alaska, US", 20), st("S1", "Colorado, US", 50), st("SX", "Indiana, US", 70)] }, colorado)!;
+    const bearRaw = { id: 41638, name: "Ursus americanus", conservation_statuses: [st("S1", "North Dakota, US", 50), st("S3S4", "Oklahoma, US", 30)] };
+    const bear = parseWildTaxon(bearRaw, colorado)!;
+    const bluebird = parseWildTaxon({ id: 12936, name: "Sialia currucoides", conservation_statuses: [{ authority: "IUCN Red List", status: "LC", place: null, iucn: 10 }, st("S2B", "Yukon, CA", 40)] }, colorado)!;
     expect(lynx.sensitive).toBe(true);
     expect(bear.sensitive).toBe(false);
     expect(bluebird.sensitive).toBe(false);
+    /* the same bear is at risk for someone in North Dakota, and for anyone we can't place */
+    expect(parseWildTaxon(bearRaw, ["United States", "North Dakota"])!.sensitive).toBe(true);
+    expect(parseWildTaxon(bearRaw, null)!.sensitive).toBe(true);
     expect(lynx.statuses[0].place).toBe("Colorado, US"); // the status that applies here is listed first
   });
   it("a species iNaturalist hides the location of in Colorado is sensitive even if it isn't ranked at risk", () => {
-    expect(parseWildTaxon({ id: 9, name: "G h", conservation_statuses: [st("S3", "Colorado, US", 30, "obscured")] })!.sensitive).toBe(true);
-    expect(parseWildTaxon({ id: 9, name: "G h", conservation_statuses: [st("S4", "Wyoming, US", 20, "obscured")] })!.sensitive).toBe(false);
+    expect(parseWildTaxon({ id: 9, name: "G h", conservation_statuses: [st("S3", "Colorado, US", 30, "obscured")] }, colorado)!.sensitive).toBe(true);
+    expect(parseWildTaxon({ id: 9, name: "G h", conservation_statuses: [st("S4", "Wyoming, US", 20, "obscured")] }, colorado)!.sensitive).toBe(false);
   });
 
   it("resolves a model's name to a taxon only on an exact scientific-name match", async () => {

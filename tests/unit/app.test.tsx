@@ -19,7 +19,8 @@ vi.setConfig({ testTimeout: 15_000 });
    ~1,200 nodes (map, trail list), 300-500 ms apiece in jsdom. The helpers
    below are called many times per test, so they find the labelled trail
    list directly and scope their role queries to it. */
-const trailList = () => document.querySelector<HTMLElement>('section[aria-label="Atlas classics"]')!;
+const trailList = () => document.querySelector<HTMLElement>('section[aria-label="Colorado collection"]')!;
+const openCollection = () => window.history.replaceState(null, "", "/#list=colorado");
 const rows = () => trailList().querySelectorAll("li.row");
 const openTrail = async (user: ReturnType<typeof userEvent.setup>, name: RegExp) => {
   await user.click(within(trailList()).getAllByRole("button", { name }).find((b) => b.classList.contains("row-main"))!);
@@ -41,43 +42,67 @@ function stubSources(opts: { geo?: "ok" | "fail" } = {}) {
 }
 
 describe("app boot", () => {
-  it("renders the atlas with every trail, the map and the discovery controls", async () => {
+  it("starts from the person's place: no map, trails, forecast or state until there is one", () => {
+    const fetchMock = vi.fn(() => new Promise(() => {}));
+    vi.stubGlobal("fetch", fetchMock);
     render(<App />);
     expect(screen.getByRole("heading", { level: 1, name: /^field guide$/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /use my location/i })).toBeTruthy();
+    expect(screen.getByLabelText(/address or place/i)).toBeTruthy();
+    expect(screen.getByRole("region", { name: "What's in Explore" }).querySelectorAll("dt").length).toBe(3);
+    expect(screen.queryByRole("application")).toBeNull();
+    expect(trailList()).toBeNull();
+    expect(document.body.textContent).not.toMatch(/colorado|denver|front range/i);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("the Colorado collection has every trail and its own map, hiked count and forecast", () => {
+    openCollection();
+    render(<App />);
     expect(rows().length).toBe(TRAILS.length);
     expect(screen.getByRole("application", { name: /map of colorado/i })).toBeTruthy();
     expect(document.querySelectorAll("g.mark").length).toBe(TRAILS.length);
-    expect(screen.getByRole("searchbox", { name: /search the atlas classics/i })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /use my location/i })).toBeTruthy();
-    expect(screen.getByLabelText(/address or place/i)).toBeTruthy();
-    expect(screen.getByLabelText(`0 of ${TRAILS.length} atlas classics hiked`)).toBeTruthy();
+    expect(screen.getByLabelText(`0 of ${TRAILS.length} in the Colorado collection hiked`)).toBeTruthy();
     expect(screen.getByRole("button", { name: /loading forecast/i })).toBeTruthy();
   });
 
-  it("a saved search point comes back, and the classics group nearest first from it", async () => {
+  it("offers the collection near Colorado, nearest trails first, and not elsewhere", async () => {
     window.localStorage.setItem(START_KEY, JSON.stringify({ key: "place", label: "Durango", lat: 37.2753, lon: -107.8801 }));
     const user = userEvent.setup();
-    render(<App />);
+    const { unmount } = render(<App />);
     expect(screen.getByText("Durango", { selector: ".lp-from b" })).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: /browse all \d+ atlas classics/i }));
+    await user.click(screen.getByRole("button", { name: /the colorado collection: \d+ hand-checked/i }));
+    expect(window.location.hash).toBe("#list=colorado");
     expect(document.querySelector(".group-hd")!.textContent).toMatch(/durango/i);
+    unmount();
+    window.history.replaceState(null, "", "/");
+    window.localStorage.setItem(START_KEY, JSON.stringify({ key: "place", label: "Portland, Oregon", lat: 45.52, lon: -122.68 }));
+    render(<App />);
+    expect(document.body.textContent).not.toMatch(/colorado|denver|front range/i);
+  });
+
+  it("someone who logged hikes in the collection can still reach it from anywhere", () => {
+    window.localStorage.setItem(LOG_KEY, JSON.stringify({ greenmtn: { done: true } }));
+    render(<App />);
+    expect(screen.getByRole("button", { name: /the colorado collection: \d+ hand-checked trails, 1 hiked/i })).toBeTruthy();
   });
 
   it("ignores corrupt saved data instead of crashing, and never invents a starting town", () => {
     window.localStorage.setItem(LOG_KEY, "{oops");
     window.localStorage.setItem(START_KEY, JSON.stringify({ lat: "x" }));
     render(<App />);
-    expect(rows().length).toBe(TRAILS.length);
     expect(screen.queryByText(/Sloan's Lake|nearest to/)).toBeNull();
     expect(screen.getByRole("button", { name: /use my location/i })).toBeTruthy();
   });
 });
 
-describe("discovery", () => {
+describe("the Colorado collection", () => {
+  beforeEach(openCollection);
+
   it("search narrows the list and the map, and shows a recoverable empty state", async () => {
     const user = userEvent.setup();
     render(<App />);
-    const box = screen.getByRole("searchbox", { name: /search the atlas classics/i });
+    const box = screen.getByRole("searchbox", { name: /search the colorado collection/i });
     await user.type(box, "falls");
     const names = [...rows()].map((r) => r.querySelector(".row-name")!.textContent);
     expect(names.length).toBeGreaterThan(2);
@@ -87,7 +112,7 @@ describe("discovery", () => {
     await user.clear(box);
     await user.type(box, "zzzz");
     expect(rows().length).toBe(0);
-    expect(screen.getByText(/no classics match/i)).toBeTruthy();
+    expect(screen.getByText(/no trails match/i)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: /show all/i }));
     expect(rows().length).toBe(TRAILS.length);
     expect((box as HTMLInputElement).value).toBe("");
@@ -133,6 +158,8 @@ describe("discovery", () => {
 });
 
 describe("trail detail", () => {
+  beforeEach(openCollection);
+
   it("opens as a dialog with the essentials, and syncs the URL", async () => {
     const user = userEvent.setup();
     render(<App />);
@@ -144,7 +171,7 @@ describe("trail detail", () => {
     const dir = within(dlg).getByRole("link", { name: /directions/i }) as HTMLAnchorElement;
     expect(dir.href).toContain("destination=39.5966,-105.7108");
     expect(within(dlg).getByText(/lightning/)).toBeTruthy();
-    expect(window.location.hash).toBe("#trail=bierstadt");
+    expect(window.location.hash).toBe("#trail=bierstadt&list=colorado");
     expect(document.activeElement).toBe(within(dlg).getByRole("button", { name: /close/i }));
   });
 
@@ -206,6 +233,8 @@ describe("trail detail", () => {
 });
 
 describe("forecast", () => {
+  beforeEach(openCollection);
+
   const payload = () => TRAILS.map((_, i) => ({
     daily: {
       temperature_2m_max: [i === 0 ? 99 : 68], temperature_2m_min: [41], wind_speed_10m_max: [6],
@@ -213,7 +242,7 @@ describe("forecast", () => {
     },
   }));
 
-  it("loads automatically, colors the trails and enables the good-weather filter", async () => {
+  it("loads when the collection opens, colors the trails and enables the good-weather filter", async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify(payload())));
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
@@ -393,7 +422,7 @@ describe("review fixes", () => {
     reloadAtlas();
     render(<App />);
     expect(JSON.parse(window.localStorage.getItem(LOG_KEY)!)).toEqual(log);
-    expect(screen.getByText("1", { selector: ".tally b" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /hand-checked trails, 1 hiked/i })).toBeTruthy();
     expect(screen.getByText("Your last location", { selector: ".lp-from b" })).toBeTruthy();
     const a = getAtlas();
     expect(a.observations[0]).toMatchObject({ id: "obs-1", speciesId: "quaking-aspen", placeRef: "trail:greenmtn", note: "gold", coords: { lat: 39.69, lon: -105.14, acc: 8 } });

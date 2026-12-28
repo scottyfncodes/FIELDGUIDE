@@ -35,7 +35,7 @@ describe("geo", () => {
     expect(driveMin(denver, edge)).toBeCloseTo(120, -1);
   });
   it("sunrise comes before sunset in Denver", () => {
-    const s = sunTimes(39.74, -104.99, new Date("2026-06-21T18:00:00Z"))!;
+    const s = sunTimes(39.74, -104.99, "America/Denver", new Date("2026-06-21T18:00:00Z"))!;
     expect(s.rise).toMatch(/5:3\d/);
     expect(s.set).toMatch(/8:3\d/);
   });

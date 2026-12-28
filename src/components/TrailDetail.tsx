@@ -1,7 +1,7 @@
 import { BeReady } from "./BeReady";
 import { useEffect, useRef, useState } from "react";
 import type { Area, LogEntry, StartPoint, Trail, Weather } from "../data/types";
-import { STATE, regionOfArea } from "../data/geography";
+import { COLORADO_TZ, STATE, regionOfArea } from "../data/geography";
 import { directionsUrl, driveMin, fmtDrive, haversineMi, sunTimes } from "../lib/geo";
 import { fmtMi } from "../lib/discover";
 import { NearbyWildlife } from "./Wildlife";
@@ -25,8 +25,6 @@ export function Locator({ t }: { t: { lat: number; lon: number } }) {
     <svg className="locator" viewBox={`-2 -2 ${W + 4} ${H + 4}`} width={W + 4} height={H + 4} aria-hidden="true">
       <image href={reliefUrl} x="0" y="0" width={W} height={H} preserveAspectRatio="none" />
       <rect x="0" y="0" width={W} height={H} className="locator-state" />
-      {/* Denver, for reference */}
-      <rect x={lx(-104.99) - 1.5} y={ly(39.74) - 1.5} width="3" height="3" className="locator-city" />
       <circle cx={lx(t.lon)} cy={ly(t.lat)} r="4.5" className="locator-dot" />
     </svg>
   );
@@ -74,7 +72,7 @@ export function TrailDetail({ t, area, start, w, p, onPatch, onClose, onShowOnMa
   const hours = bookHours(t);
   const month = currentMonth();
   const seasonNow = inSeason(t.prime, month);
-  const sun = sunTimes(t.lat, t.lon);
+  const sun = sunTimes(t.lat, t.lon, COLORADO_TZ);
   const hasApres = !!(area?.brew?.length || area?.eat?.length);
   const place = placeByRef(`trail:${t.id}`);
 
@@ -83,7 +81,7 @@ export function TrailDetail({ t, area, start, w, p, onPatch, onClose, onShowOnMa
   const share = async () => {
     const url = `${location.origin}${location.pathname}#trail=${t.id}`;
     try {
-      if (navigator.share) { await navigator.share({ title: t.name, text: `${t.name} | CO Trail Atlas`, url }); return; }
+      if (navigator.share) { await navigator.share({ title: t.name, text: `${t.name} | Field Guide`, url }); return; }
       await navigator.clipboard.writeText(url);
       setShareMsg("Link copied");
     } catch (e) {
@@ -128,8 +126,8 @@ export function TrailDetail({ t, area, start, w, p, onPatch, onClose, onShowOnMa
         <div><dt>Difficulty</dt><dd><DiffTag d={t.diff} /><small><Stars n={t.views} label="Views" /> views</small></dd></div>
       </dl>
 
-      <section className="det-sec compare-sec" aria-label="Among the atlas trails">
-        <h3>Among the {TRAILS.length} atlas trails <Tag p="computed" /></h3>
+      <section className="det-sec compare-sec" aria-label="In the Colorado collection">
+        <h3>Among the {TRAILS.length} in the Colorado collection <Tag p="computed" /></h3>
         <Standing t={t} k="mi" unit="mi" more="longer" />
         <Standing t={t} k="gain" unit="ft" more="more climbing" />
       </section>

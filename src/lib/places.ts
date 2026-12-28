@@ -2,12 +2,15 @@ import { AREAS } from "../data/areas";
 import { TRAILS } from "../data/trails";
 import { COLORADO_LOCATIONS } from "../data/foliage";
 import { SITES } from "../data/darksky";
+import { DARK_PLACES } from "../data/darkPlaces";
+import type { DarkKind } from "../data/darkPlaces";
 
 /* ---------- PLACES ----------
-   One index over the three place catalogs the merged app inherited:
+   One index over the place catalogs:
      trail:<id>   CO Trail Atlas trails (trailhead coordinates)
      color:<id>   Leaf Hunter fall-color spots
-     sky:<id>     LOOKUP dark-sky sites
+     sky:<id>     LOOKUP dark-sky sites in Colorado, and certified places
+                  anywhere else (their id is the Wikidata item, sky:Q223969)
      found:<id>   a trail from a live search the person kept (saved it, or
                   logged a find there). Its snapshot lives in the atlas store
                   and is registered here at load, so refs survive a reload.
@@ -34,6 +37,11 @@ export const KIND_LABEL: Record<PlaceKind, string> = {
   found: "Trail",
 };
 
+export const DARK_LABEL: Record<DarkKind, string> = {
+  park: "Dark Sky Park", community: "Dark Sky Community", reserve: "Dark Sky Reserve",
+  sanctuary: "Dark Sky Sanctuary", place: "Dark Sky Place", preserve: "Dark-sky preserve",
+};
+
 export const PLACES: Place[] = [
   ...TRAILS.map((t): Place => ({
     ref: `trail:${t.id}`, kind: "trail", id: t.id, name: t.name, sub: AREAS[t.area]?.label ?? "", lat: t.lat, lon: t.lon,
@@ -44,6 +52,7 @@ export const PLACES: Place[] = [
   ...SITES.map((s): Place => ({
     ref: `sky:${s.id}`, kind: "sky", id: s.id, name: s.name, sub: s.region, lat: s.lat, lon: s.lon,
   })),
+  ...DARK_PLACES.map(([id, name, area, , , lat, lon]): Place => ({ ref: `sky:${id}`, kind: "sky", id, name, sub: area, lat, lon })),
 ];
 
 const BY_REF = new Map(PLACES.map((p) => [p.ref, p]));

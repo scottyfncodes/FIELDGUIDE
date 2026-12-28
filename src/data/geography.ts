@@ -23,6 +23,9 @@ export const regionOfArea = (areaKey: string): Region | undefined =>
    (state line, the two interstates everyone drives, a few towns, the big
    ranges), not a road atlas. Coordinates are [lon, lat]. */
 
+/** the clock every curated trailhead keeps */
+export const COLORADO_TZ = "America/Denver";
+
 /* Colorado's border is (almost) a lat/lon rectangle */
 export const STATE = { west: -109.05, east: -102.04, south: 37.0, north: 41.0 };
 

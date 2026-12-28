@@ -12,6 +12,7 @@ import { TRAILS } from "../data/trails";
 import { NearbyNature, YourFinds, useActions } from "./PlaceSections";
 import { NearbyWildlife } from "./Wildlife";
 import { BeReady } from "./BeReady";
+import { LeafCheck } from "./PlaceDetail";
 import { Tag, fmtDuration } from "./atlasBits";
 
 /* ---------- A TRAIL FROM THE LIVE SEARCH ----------
@@ -240,8 +241,8 @@ export function FoundTrailDetail({ id, origin, onClose }: { id: string; origin: 
 
       {curated && (
         <section className="det-sec">
-          <h3>In the atlas <Tag p="reference" /></h3>
-          <p>Field-checked as <button type="button" className="linkish" onClick={() => act.openPlace(`trail:${curated.id}`)}>{curated.name}</button>, with season notes, the trailhead, parking and après picks.</p>
+          <h3>Checked by hand <Tag p="reference" /></h3>
+          <p>Also in the Colorado collection as <button type="button" className="linkish" onClick={() => act.openPlace(`trail:${curated.id}`)}>{curated.name}</button>, with season notes, the trailhead, parking and après picks.</p>
         </section>
       )}
 
@@ -261,6 +262,7 @@ export function FoundTrailDetail({ id, origin, onClose }: { id: string; origin: 
 
       <BeReady lat={anchor.lat} lon={anchor.lon} label={v.trailhead ? `${v.trailhead.name}` : `${v.name} (a point on the trail)`} />
 
+      <LeafCheck refOf={() => keepFound(snapshot())} />
       {kept && <YourFinds place={kept} />}
       <NearbyWildlife lat={anchor.lat} lon={anchor.lon} />
       <NearbyNature place={kept ?? { ref, kind: "found", id: v.id, name: v.name, sub: "", lat: anchor.lat, lon: anchor.lon }} />

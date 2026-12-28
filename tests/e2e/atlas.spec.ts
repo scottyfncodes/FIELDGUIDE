@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 
 import { stubNetwork } from "./stubs";
 
+const COLLECTION = "/#list=colorado";
 const isMobile = (page: Page) => (page.viewportSize()?.width ?? 1000) < 900;
 
 async function markerPoints(page: Page) {
@@ -24,25 +25,32 @@ test.afterEach(async () => {
   expect(errors, "console / page errors").toEqual([]);
 });
 
-test("boots into the atlas with a forecast and no layout overflow", async ({ page }) => {
+test("opens on the person's own place, with no state assumed and no layout overflow", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^field guide$/i);
+  await expect(page.getByRole("region", { name: "What's in Explore" })).toContainText("Dark skies");
+  expect(await page.locator("body").innerText()).not.toMatch(/colorado|denver|front range/i);
+  const [sw, vw] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
+  expect(sw).toBeLessThanOrEqual(vw);
+  // the location-first start is visible without scrolling
+  const locate = (await page.getByRole("button", { name: /use my location/i }).boundingBox())!;
+  expect(locate.y + locate.height).toBeLessThan(page.viewportSize()!.height * 0.75);
+});
+
+test("the Colorado collection opens with its map and forecast", async ({ page }) => {
+  await page.goto(COLLECTION);
   await expect(page.locator("li.row")).toHaveCount(47);
   await expect(page.locator("g.mark-good").first()).toBeVisible();
   await expect(page.locator("g.mark-poor").first()).toBeVisible();
   const [sw, vw] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
   expect(sw).toBeLessThanOrEqual(vw);
-  // the location-first start is visible without scrolling, and the classics map is there below it
-  const locate = (await page.getByRole("button", { name: /use my location/i }).boundingBox())!;
-  expect(locate.y + locate.height).toBeLessThan(page.viewportSize()!.height * 0.75);
-  const map = (await page.locator("svg.map").boundingBox())!;
-  expect(map.height).toBeGreaterThan(280);
+  expect((await page.locator("svg.map").boundingBox())!.height).toBeGreaterThan(280);
 });
 
 test("touch targets are finger-sized", async ({ page }) => {
   test.skip(!isMobile(page), "phone layouts only");
-  await page.goto("/");
-  const sel = [".lp-locate", ".zbtn", ".region-chip", ".fchip", ".row-check", ".row-main", ".search", ".wx-btn"];
+  await page.goto(COLLECTION);
+  const sel = [".zbtn", ".region-chip", ".fchip", ".row-check", ".row-main", ".search", ".wx-btn"];
   for (const s of sel) {
     const boxes = await page.locator(s).evaluateAll((els) => els.slice(0, 6).map((e) => e.getBoundingClientRect()).map((r) => [r.width, r.height]));
     expect(boxes.length, s).toBeGreaterThan(0);
@@ -53,8 +61,8 @@ test("touch targets are finger-sized", async ({ page }) => {
 });
 
 test("tap a trail on the map → preview → details → back", async ({ page }) => {
-  await page.goto("/");
-  await page.locator("svg.map").evaluate((e) => e.scrollIntoView({ block: "center" })); // the classics map sits below the location panel
+  await page.goto(COLLECTION);
+  await page.locator("svg.map").evaluate((e) => e.scrollIntoView({ block: "center" }));
   // a tap on a lone marker selects it; a tap on a cluster zooms in — keep tapping until a preview shows
   for (let i = 0; i < 5 && !(await page.locator(".preview").count()); i++) {
     const vh = page.viewportSize()!.height;
@@ -77,9 +85,17 @@ test("tap a trail on the map → preview → details → back", async ({ page })
 });
 
 test("map pans with a drag, zooms with the buttons and resets", async ({ page }) => {
-  await page.goto("/");
+  await page.goto(COLLECTION);
   await page.locator("svg.map").scrollIntoViewIfNeeded();
   const firstMark = async () => (await markerPoints(page))[0];
+  const home0 = await firstMark();
+  const zoom = async () => Number(await page.locator("svg.map").getAttribute("data-zoom"));
+  const z0 = await zoom();
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await page.waitForTimeout(400);
+  expect(await zoom()).toBeCloseTo(z0 * 1.6, 1);
+
+  // zoomed in there is somewhere to pan to, whatever the frame's shape
   const before = await firstMark();
   const box = (await page.locator("svg.map").boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -90,19 +106,14 @@ test("map pans with a drag, zooms with the buttons and resets", async ({ page })
   const panned = await firstMark();
   expect(Math.abs(panned.x - before.x)).toBeGreaterThan(20);
 
-  const zoom = async () => Number(await page.locator("svg.map").getAttribute("data-zoom"));
-  const z0 = await zoom();
-  await page.getByRole("button", { name: "Zoom in" }).click();
-  await page.waitForTimeout(400);
-  expect(await zoom()).toBeCloseTo(z0 * 1.6, 1);
   await page.getByRole("button", { name: /zoom map out/i }).click();
   await page.waitForTimeout(500);
   const home = await firstMark();
-  expect(Math.abs(home.x - before.x)).toBeLessThan(2);
+  expect(Math.abs(home.x - home0.x)).toBeLessThan(2);
 });
 
 test("region chip flies the map in and narrows the list", async ({ page }) => {
-  await page.goto("/");
+  await page.goto(COLLECTION);
   await page.getByRole("navigation", { name: /region/i }).getByRole("button", { name: /san juans/i }).click();
   await expect(page.locator("li.row")).toHaveCount(12);
   await page.waitForTimeout(500);
@@ -110,8 +121,8 @@ test("region chip flies the map in and narrows the list", async ({ page }) => {
 });
 
 test("search + filters work with the on-screen controls", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("searchbox", { name: /search the atlas classics/i }).fill("lake");
+  await page.goto(COLLECTION);
+  await page.getByRole("searchbox", { name: /search the colorado collection/i }).fill("lake");
   const n = await page.locator("li.row").count();
   expect(n).toBeGreaterThan(3);
   await page.getByRole("combobox", { name: "Difficulty" }).selectOption("Hard");
@@ -126,6 +137,7 @@ test("the log survives a reload", async ({ page }) => {
   await page.getByRole("dialog").getByRole("button", { name: /mark as hiked/i }).click();
   await page.reload();
   await expect(page.getByRole("dialog").getByRole("button", { name: /hiked it/i })).toHaveAttribute("aria-pressed", "true");
+  await page.goto(COLLECTION);
   await expect(page.locator(".tally b")).toHaveText("1");
 });
 
@@ -141,7 +153,7 @@ test("PWA: manifest, icons and offline shell", async ({ page, context, request }
   }
   expect((await request.get("/icon-180.png")).status()).toBe(200);
 
-  await page.goto("/");
+  await page.goto(COLLECTION);
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload(); // now controlled by the worker, assets cached
   await expect(page.locator("li.row")).toHaveCount(47);

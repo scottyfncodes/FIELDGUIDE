@@ -348,9 +348,9 @@ export interface SpeciesEntry { speciesId: string; count: number; first: string;
 export interface WildEntry { taxon: WildRef; count: number; first: string; last: string; obs: Observation[] }
 
 /** One entry per iNaturalist taxon id: the same dedup rule as plants, for wildlife. */
-export function wildCollection(d: AtlasData): WildEntry[] {
+export function wildCollection(d: AtlasData, kind: "wildlife" | "plants" = "wildlife"): WildEntry[] {
   const by = new Map<number, Observation[]>();
-  d.observations.forEach((o) => { if (o.kind === "find" && o.taxon) by.set(o.taxon.id, [...(by.get(o.taxon.id) ?? []), o]); });
+  d.observations.forEach((o) => { if (o.kind === "find" && o.taxon && (o.taxon.iconic === "Plantae") === (kind === "plants")) by.set(o.taxon.id, [...(by.get(o.taxon.id) ?? []), o]); });
   return [...by.values()].map((obs) => {
     const times = obs.map((o) => o.observedAt).sort();
     return { taxon: obs[0].taxon!, count: obs.length, first: times[0], last: times[times.length - 1], obs };

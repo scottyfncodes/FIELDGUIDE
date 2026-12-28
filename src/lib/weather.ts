@@ -1,12 +1,14 @@
 import type { Trail, Verdict, Weather } from "../data/types";
+import { COLORADO_TZ } from "../data/geography";
 
 /* ---------- FORECAST ----------
+   For the Colorado collection only, and only fetched when it is on screen.
    Open-Meteo: free, no key. One batched request for every trailhead
    (comma-joined coordinate lists), so each verdict reflects that trailhead's
    own grid cell — a pass or a basin, not the nearest town. */
 export interface WxPayload { ts: number; day: string; byTrail: Record<string, Weather> }
 
-export const todayKey = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: "America/Denver" });
+export const todayKey = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: COLORADO_TZ });
 
 /* A cached forecast is good for the same Colorado calendar day, up to 3 hours old. */
 export function isFresh(p: WxPayload | null, now = Date.now()): p is WxPayload {
@@ -19,7 +21,7 @@ export function forecastUrl(trails: Trail[]): string {
   return "https://api.open-meteo.com/v1/forecast" +
     `?latitude=${lats}&longitude=${lons}` +
     "&daily=temperature_2m_max,temperature_2m_min,wind_speed_10m_max,wind_gusts_10m_max,precipitation_probability_max,weather_code" +
-    "&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=America%2FDenver&forecast_days=1";
+    `&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=${encodeURIComponent(COLORADO_TZ)}&forecast_days=1`;
 }
 
 /* WMO weather codes -> short human summary */

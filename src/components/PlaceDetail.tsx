@@ -2,9 +2,11 @@ import { Scene } from "./Diorama";
 import { BeReady } from "./BeReady";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import type { Place } from "../lib/places";
+import { DARK_LABEL } from "../lib/places";
+import type { Place, PlaceRef } from "../lib/places";
 import { COLORADO_LOCATIONS } from "../data/foliage";
 import { SITES } from "../data/darksky";
+import { DARK_PLACES } from "../data/darkPlaces";
 import { STATUS_META, TIMING_LABEL, deriveCondition, statusFromPercent } from "../lib/foliage/foliage";
 import type { FoliageReport } from "../lib/foliage/types";
 import { formatRange } from "../lib/foliage/dates";
@@ -15,14 +17,17 @@ import { putPhoto, processImage } from "../lib/photos";
 import { directionsUrl, driveMin, fmtDrive, haversineMi } from "../lib/geo";
 import { fmtMi } from "../lib/discover";
 import type { StartPoint } from "../data/types";
-import { fmtClock, tonightAt } from "../lib/tonight";
+import { tonightAt } from "../lib/tonight";
+import { TonightSky } from "./TonightSky";
+import { standInZone } from "../lib/zone";
+import { STATE } from "../data/geography";
 import { Locator } from "./TrailDetail";
 import { NearbyNature, PlaceActions, YourFinds, useActions } from "./PlaceSections";
 import { Tag } from "./atlasBits";
 
 const LOC_BY_ID = new Map(COLORADO_LOCATIONS.map((l) => [l.id, l]));
 const SITE_BY_ID = new Map(SITES.map((s) => [s.id, s]));
-export const LOOKUP_URL = "https://scottyfncodes.github.io/LOOKUP/";
+const DARK_BY_ID = new Map(DARK_PLACES.map((d) => [d[0], d]));
 
 /* The user's own leaf checks become the reports Leaf Hunter's model reads.
    (Leaf Hunter's generated "demo" reports are deliberately not carried over.) */
@@ -34,6 +39,8 @@ export function leafReports(d: AtlasData): FoliageReport[] {
       colorPercent: o.color!.percent, status: o.color!.status, note: o.note, source: "local" as const,
     }));
 }
+
+const inColorado = (p: { lat: number; lon: number }) => p.lat > STATE.south && p.lat < STATE.north && p.lon > STATE.west && p.lon < STATE.east;
 
 interface Props { place: Place; start: StartPoint | null; onClose: () => void }
 
@@ -62,7 +69,7 @@ export function PlaceDetail({ place, start, onClose }: Props) {
       <header className="det-head">
         <div className="det-stage det-stage-scene">
           <Scene set={place.kind === "color" ? "color" : "sky"} />
-          <Locator t={place} />
+          {inColorado(place) && <Locator t={place} />}
         </div>
         <div className="det-head-text">
           <div className="det-eyebrow">{(place.kind === "color" ? "Fall color spot" : "Dark-sky site").toUpperCase()} · {place.sub.toUpperCase()}</div>
@@ -103,13 +110,13 @@ function ColorBody({ place, top }: { place: Place; top: ReactNode }) {
         <h3>Why go</h3>
         <ul className="ticks">{loc.whyGo.map((w) => <li key={w}>{w}</li>)}</ul>
       </section>
-      <LeafCheck place={place} />
+      <LeafCheck refOf={() => place.ref} />
     </>
   );
 }
 
 /* Leaf Hunter's sub-20-second report: how much color, a note, an optional photo. */
-function LeafCheck({ place }: { place: Place }) {
+export function LeafCheck({ refOf }: { refOf: () => PlaceRef }) {
   const act = useActions();
   const [open, setOpen] = useState(false);
   const [pct, setPct] = useState(60);
@@ -132,7 +139,7 @@ function LeafCheck({ place }: { place: Place }) {
     if (photo) { photoId = newId("photo"); await putPhoto(photoId, photo.blob); }
     addObservation({
       kind: "leafcheck", speciesId: null, candidates: [], idMethod: "none",
-      placeRef: place.ref, note: note.trim(), photoId, thumb: photo?.thumb ?? null, coords: null,
+      placeRef: refOf(), note: note.trim(), photoId, thumb: photo?.thumb ?? null, coords: null,
       color: { percent: pct, status },
     });
     setOpen(false); setNote(""); setPhoto(null);
@@ -142,7 +149,7 @@ function LeafCheck({ place }: { place: Place }) {
   if (!open) return (
     <section className="det-sec">
       <h3>Leaf check</h3>
-      <p className="quiet">Here now? Log how much color you see. Your check updates this spot's status on this device.</p>
+      <p className="quiet">Here now? Log how much color you see. It's kept on this device.</p>
       <button type="button" className="pa-btn pa-primary" onClick={() => setOpen(true)}>Log a leaf check</button>
     </section>
   );
@@ -169,9 +176,20 @@ function LeafCheck({ place }: { place: Place }) {
   );
 }
 
+export const DARKSKY_URL = "https://darksky.org/what-we-do/international-dark-sky-places/all-places/";
+
 function SkySummary({ place }: { place: Place }) {
-  const site = SITE_BY_ID.get(place.id)!;
-  const t = useMemo(() => tonightAt(site.lat, site.lon), [site]);
+  const site = SITE_BY_ID.get(place.id);
+  const t = useMemo(() => tonightAt(place.lat, place.lon, site?.timezone ?? standInZone(place.lon).tz), [place, site]);
+  if (!site) {
+    const [, , , kind, since] = DARK_BY_ID.get(place.id)!;
+    return (
+      <dl className="stats">
+        <div><dt>Designation</dt><dd>{DARK_LABEL[kind]}<small>{since ? `since ${since}` : "year not recorded"}</small></dd></div>
+        <div><dt>Moon tonight</dt><dd>{Math.round(t.illumination * 100)}%<small>{t.phase.toLowerCase()}</small></dd></div>
+      </dl>
+    );
+  }
   return (
       <dl className="stats">
         <div><dt>Designation</dt><dd>{site.designation === "none" ? "None" : site.designation}<small>{site.certifiedYear ? `certified ${site.certifiedYear}` : site.designation === "none" ? "popular spot, not certified" : "year unknown"}</small></dd></div>
@@ -183,21 +201,19 @@ function SkySummary({ place }: { place: Place }) {
 }
 
 function SkyBody({ place }: { place: Place }) {
-  const site = SITE_BY_ID.get(place.id)!;
-  const t = useMemo(() => tonightAt(site.lat, site.lon), [site]);
-  const dark = t.darkStart != null && t.darkEnd != null;
+  const site = SITE_BY_ID.get(place.id);
+  if (!site) return (
+    <>
+      <TonightSky lat={place.lat} lon={place.lon} />
+      <section className="det-sec">
+        <h3>Sources <Tag p="general" /></h3>
+        <p className="quiet small">Designation and year from <a href={`https://www.wikidata.org/wiki/${place.id}`} target="_blank" rel="noreferrer">Wikidata</a>. The pin stands for the whole place, so check the way in, opening hours and fees with whoever runs it. <a href={DARKSKY_URL} target="_blank" rel="noreferrer">DarkSky International</a> keeps the current list of certified places.</p>
+      </section>
+    </>
+  );
   return (
     <>
-      <section className="det-sec" aria-label="Tonight's sky">
-        <h3>Tonight's sky <Tag p="computed" /></h3>
-        <div className="kv">
-          <div><span>Sunset</span><b>{fmtClock(t.sunset)}</b></div>
-          <div><span>Full dark</span><b>{dark ? `${fmtClock(t.darkStart)} to ${fmtClock(t.darkEnd)}` : "No full darkness tonight"}</b></div>
-          <div><span>Moon</span><b>{t.moonRise ? `Rises ${fmtClock(t.moonRise)}` : ""}{t.moonRise && t.moonSet ? " · " : ""}{t.moonSet ? `Sets ${fmtClock(t.moonSet)}` : ""}{!t.moonRise && !t.moonSet ? "No rise or set during the night" : ""}</b></div>
-          <div><span>Moon-free dark</span><b>{dark ? `${Math.floor(t.moonFreeMinutes / 60)} hr ${t.moonFreeMinutes % 60} min` : "none"}</b></div>
-        </div>
-        <p className="quiet small">Astronomy worked out on your device, the same math LOOKUP uses. It doesn't know about clouds: <a href={LOOKUP_URL} target="_blank" rel="noreferrer">LOOKUP</a> adds the cloud forecast and the drive to make the go or no-go call.</p>
-      </section>
+      <TonightSky lat={site.lat} lon={site.lon} zone={site.timezone} />
       {!!site.notes.length && (
         <section className="det-sec">
           <h3>Know before you go</h3>
