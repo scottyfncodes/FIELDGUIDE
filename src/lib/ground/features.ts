@@ -6,9 +6,10 @@
 import { VectorTile } from "@mapbox/vector-tile";
 import type { VectorTileFeature } from "@mapbox/vector-tile";
 import { PbfReader } from "pbf";
+import { keptTile } from "./kept";
+import { pull } from "./pull";
 
 export const FEATURES_URL = "https://tiles.openfreemap.org/planet";
-export const FEATURES_MAX_Z = 14;
 
 export const FILLS = ["town", "wood", "grass", "sand", "ice", "wetland", "reserve", "park", "field", "water"] as const;
 export type Fill = (typeof FILLS)[number];
@@ -170,10 +171,10 @@ function tileTemplate(): Promise<string> {
   return template;
 }
 
-export async function fetchFeatures(z: number, x: number, y: number): Promise<Sorted> {
-  const url = (await tileTemplate()).replace("{z}", String(z)).replace("{x}", String(x)).replace("{y}", String(y));
-  const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
-  if (res.status === 204) return { fills: {}, lines: {}, labels: [], extent: 4096 };
-  if (!res.ok) throw new Error(`map tile ${res.status}`);
-  return sortTile(await res.arrayBuffer(), z, x, y);
-}
+/** One tile's bytes, straight from the service. Empty where the map has nothing. */
+export const loadFeatures = async (z: number, x: number, y: number, stop?: AbortSignal): Promise<ArrayBuffer> =>
+  pull((await tileTemplate()).replace("{z}", String(z)).replace("{x}", String(x)).replace("{y}", String(y)), stop);
+
+/** One tile, from a saved area if it's there. */
+export const fetchFeatures = async (z: number, x: number, y: number): Promise<Sorted> =>
+  sortTile((await keptTile("f", z, x, y)) ?? (await loadFeatures(z, x, y)), z, x, y);

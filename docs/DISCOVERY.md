@@ -98,7 +98,7 @@ What's shown and how it's labelled:
 
 - **Mapped length** is the sum of every mapped section (not a loop or round trip).
 - **Elevation** is COTREX's low and high point.
-- **Climb** is *computed* from Open-Meteo's free elevation API (Copernicus 90 m DEM)
+- **Climb** is *computed*, counted in the uphill direction, from Open-Meteo's free elevation API (Copernicus 90 m DEM)
   along the longest mapped section.
 - **Time** is a book-time *estimate*.
 - **Difficulty** is the Forest Service or Park Service trail class (one interagency 1–5 scale) or the OSM SAC scale, worded as what
@@ -126,7 +126,37 @@ drawn on the phone by `components/MapGround.tsx` and `lib/ground/`:
 - **Privacy:** which tiles are asked for depends only on the map center rounded to 0.01°, the
   same promise the trail search makes (`tilesFor` in `lib/ground/sheet.ts`).
 - **When it fails** the map stays plain paper, the trails still draw, and the key says what
-  didn't load. Nothing is saved on the device or cached by the service worker.
+  didn't load. Squares are kept only when the person saves an area (below); the service worker
+  never caches them.
+
+### Saved areas (no signal)
+
+"Save this area" (`components/SaveArea.tsx`, `lib/areas.ts`) keeps a place on the device: the trail
+results, the map squares under them, the leaf season and the time zone. Radius up to 25 miles.
+
+| What | Where |
+| --- | --- |
+| Storage: IndexedDB `field-guide-areas` (`areas`, `trails`, `tiles`), apart from the service worker's caches so app updates never touch it | `lib/ground/kept.ts` |
+| Which squares: levels 6 and up for the wide view, then close-up ones from the middle outward (to 14/13 for 5 miles, 13/12 for 10 and 25; map features/terrain) | `lib/ground/plan.ts` |
+| Saving, stopping, resuming, updating, removing | `lib/areas.ts` |
+
+- **Always a dated copy.** A saved copy goes up at once and says when it was checked. With signal the
+  sources are asked again, and a live answer replaces the copy only if every source that answered
+  before answers now. A source that was silent when the area was saved is named.
+- **Never called done until it is.** What's on the device is counted from storage at every start. A save
+  that was cut off says so and fetches only what's missing.
+- **At the trailhead**, GPS works without signal: kept trails are measured again from the new point, and
+  the screen says when the copy doesn't cover the whole search.
+- **Climb** comes from the saved terrain squares when Open-Meteo can't be reached, and the sheet says so.
+- **Privacy:** the squares are planned from the point rounded to 0.01°.
+- **Not saved:** weather, alerts, wildlife sightings near each trail, place search, directions. The card says so.
+- **OpenFreeMap's terms** (openfreemap.org/tos, offline downloads) allow at most 3,000 tiles and 50 MB per
+  download, 4 requests at a time, each download started by the user, with the credit kept visible. The
+  limits are constants in `plan.ts`, and a save that reaches 48 MB stops and asks for another tap. The numbers
+  were read from other projects quoting the terms, because the page itself couldn't be opened from the build
+  environment: check them against the page before raising anything. If the service refuses, retries back off.
+- Sizes shown before saving were measured over eight places in December 2026 and are labelled an estimate.
+  Afterwards the card shows the real size.
 
 A searched trail can be **saved**, or have finds and outings logged at it. A compact
 snapshot (simplified geometry plus attributes) is kept in the atlas store under

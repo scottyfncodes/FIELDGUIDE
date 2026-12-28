@@ -6,7 +6,7 @@ import {
 } from "../../src/lib/trailSources";
 import type { Segment } from "../../src/lib/trailSources";
 import {
-  _clearDiscovery, attachTrailheads, buildTrail, climbFt, connectedPieces, dedupeTrails, difficultyText, discover, foundById, gradeText,
+  _clearDiscovery, attachTrailheads, buildTrail, climbFt, connectedPieces, dedupeTrails, difficultyText, discover, foundById, gradeText, rerank,
   matchAtlas, nameKey, resample, seasonText, trailsFromSegments,
 } from "../../src/lib/discover";
 import { TRAILS } from "../../src/data/trails";
@@ -338,5 +338,37 @@ describe("federal lands: National Park Service and BLM trails", () => {
     const a = { source: "usfs" as const, sourceId: "a", name: "Twin Sisters", manager: "Roosevelt NF", paths: [[[40, -105], [40.001, -105.001]]], lengthMi: 0.1 };
     const b = { ...a, sourceId: "b", manager: "Rocky Mountain NP", paths: [[[40.001, -105.001], [40.002, -105.002]]] };
     expect(trailsFromSegments([a, b] as Segment[], o)).toHaveLength(1);
+  });
+});
+
+describe("saved copies", () => {
+  const here = origin;
+  it("a search with a source missing is asked again, not replayed", async () => {
+    _clearDiscovery();
+    let down = true;
+    const f = vi.fn(async (u: string | URL | Request) => {
+      const url = String(u);
+      if (down && url.includes("overpass")) throw new Error("down");
+      return new Response(JSON.stringify(sourceResponse(url)));
+    }) as unknown as typeof fetch;
+    expect((await discover(here, 10, [], f)).status.osm.status).toBe("error");
+    down = false;
+    expect((await discover(here, 10, [], f)).status.osm.status).toBe("ok");
+    const n = (f as unknown as { mock: { calls: unknown[] } }).mock.calls.length;
+    await discover(here, 10, [], f);
+    expect((f as unknown as { mock: { calls: unknown[] } }).mock.calls.length).toBe(n); // a whole answer is reused
+  });
+
+  it("measures kept trails from where the person is now, and drops the ones out of range", async () => {
+    _clearDiscovery();
+    const f = (async (u: string | URL | Request) => new Response(JSON.stringify(sourceResponse(String(u))))) as typeof fetch;
+    const live = await discover(here, 10, [], f);
+    const there = { lat: 40.08, lon: -105.36, label: "There", kind: "gps" as const };
+    const r = rerank(live.trails, there, 3, [], live.status, live.at);
+    expect(r.trails.length).toBeGreaterThan(0);
+    expect(r.trails.length).toBeLessThan(live.trails.length);
+    expect(r.trails.every((t) => t.nearest.mi <= 3)).toBe(true);
+    expect(r.trails.map((t) => t.nearest.mi)).toEqual(r.trails.map((t) => t.nearest.mi).sort((a, b) => a - b));
+    expect(r.at).toBe(live.at); // still dated when it was fetched
   });
 });

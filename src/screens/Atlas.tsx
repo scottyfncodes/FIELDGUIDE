@@ -1,3 +1,5 @@
+import { SavedAreas } from "../components/SaveArea";
+import type { SavedArea } from "../lib/areas";
 import { OpenJournal, SceneHead } from "../components/Diorama";
 import { useMemo, useRef, useState } from "react";
 import type { Log } from "../data/types";
@@ -24,7 +26,7 @@ const VIEWS: { key: View; label: string }[] = [
   { key: "journal", label: "Journal" },
 ];
 
-export function Atlas({ log, near }: { log: Log; near: Origin | null }) {
+export function Atlas({ log, near, onArea }: { log: Log; near: Origin | null; onArea: (a: SavedArea) => void }) {
   const d = useAtlas();
   const act = useActions();
   const [view, setView] = useState<View>("species");
@@ -90,6 +92,7 @@ export function Atlas({ log, near }: { log: Log; near: Origin | null }) {
         </>
       )}
 
+      <SavedAreas onOpen={onArea} />
       <DataPanel />
     </div>
   );
@@ -301,7 +304,7 @@ function DataPanel() {
   return (
     <section className="det-sec data-panel" aria-label="Your data">
       <h3>Your data</h3>
-      <p className="quiet small">Everything is stored on this device only. Back it up, or bring in what you saved in Leaf Hunter or LOOKUP (export it there first).</p>
+      <p className="quiet small">Everything is stored on this device only. A backup holds your finds, outings and saved trails, not saved areas. Back it up, or bring in what you saved in Leaf Hunter or LOOKUP (export it there first).</p>
       <div className="id-actions">
         <button type="button" className="pa-btn" onClick={exportAll}>Export backup</button>
         <button type="button" className="pa-btn" onClick={() => fileRef.current?.click()}>Import a file</button>

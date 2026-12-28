@@ -6,6 +6,7 @@ import { isShield, nameBox, placeNames } from "../lib/ground/names";
 import type { PlacedName, SheetName } from "../lib/ground/names";
 import { ringPoints, sheetAt, zoomFor } from "../lib/ground/sheet";
 import type { View } from "../lib/ground/sheet";
+import { areaAt, useAreas } from "../lib/areas";
 import { MapGround, canDrawGround } from "./MapGround";
 import type { GroundInfo } from "./MapGround";
 
@@ -62,6 +63,8 @@ export function DiscoveryMap({ origin, radiusMi, trails, spots, selected, onSele
   const [view, setView] = useState<View>({ ...HOME, k: fitK });
   const fitted = useRef(true);
   const drawable = useMemo(canDrawGround, []);
+  const { areas } = useAreas();
+  const saved = areaAt(areas, origin, 0)?.area.detail ?? null;
   const [ground, setGround] = useState<{ labels: GroundLabel[]; info: GroundInfo; view: View; zoom: number } | null>(null);
   const viewNow = useRef(view);
   viewNow.current = view;
@@ -287,7 +290,7 @@ export function DiscoveryMap({ origin, radiusMi, trails, spots, selected, onSele
   return (
     <>
     <div className={"dm-frame" + (searching ? " dm-searching" : "")} ref={frame}>
-      {drawable && <MapGround sheet={sheet} view={view} size={size} onDrawn={onDrawn} />}
+      {drawable && <MapGround sheet={sheet} view={view} size={size} saved={saved} onDrawn={onDrawn} />}
       <svg className={"dm" + (sel ? " dm-picked" : "")} width={size.w} height={size.h} viewBox={`0 0 ${size.w} ${size.h}`} style={{ ["--ink-w" as string]: ink.toFixed(3) }}
         role="img" aria-label={about ? `Map of ${spots.length} ${about.noun} within ${radiusMi} miles of ${origin.label}.${about.listed ? " The list has the same places." : ""}` : searching ? `Map around ${origin.label}. Looking for trails.` : `Map of ${trails.length} trails within ${radiusMi} miles of ${origin.label}. The list below has the same trails.`}
         onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={(e) => pointers.current.delete(e.pointerId)} onWheel={onWheel}>

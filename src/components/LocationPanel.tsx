@@ -4,6 +4,8 @@ import { GEOCODE_MESSAGE, geocode, placeNameNear } from "../lib/geocode";
 import type { GeoResult } from "../lib/geocode";
 import { RADIUS_PRESETS } from "../lib/discover";
 import type { Origin } from "../lib/discover";
+import { useAreas } from "../lib/areas";
+import { dayOf } from "./SaveArea";
 
 /* ---------- WHERE TO START ----------
    Two ways in, both chosen by the person:
@@ -32,6 +34,7 @@ export function LocationPanel({ origin, radiusMi, onOrigin, onRadius, searching 
   const inputRef = useRef<HTMLInputElement>(null);
   /* bumps whenever a new search point is chosen, so a late GPS fix or town-name lookup can't overwrite a newer pick */
   const seq = useRef(0);
+  const { areas } = useAreas();
 
   useEffect(() => { if (!origin) setEditing(true); }, [origin]);
 
@@ -111,6 +114,23 @@ export function LocationPanel({ origin, radiusMi, onOrigin, onRadius, searching 
           </form>
           {origin && <button type="button" className="linkish lp-cancel" onClick={() => { setEditing(false); setMsg(null); setChoices(null); }}>Keep {origin.label}</button>}
         </>
+      )}
+
+      {(!origin || editing) && !choices && !!areas.length && (
+        <div className="lp-choices lp-saved">
+          <p className="lp-choices-hd">Saved on this device</p>
+          <ul>
+            {areas.map((a) => (
+              <li key={a.id}>
+                <button type="button" onClick={() => { seq.current++; setLocBusy(false); setMsg(null); setEditing(false); onRadius(a.radiusMi); onOrigin({ kind: a.kind, lat: a.lat, lon: a.lon, label: a.label }); }}>
+                  <b>{a.label}</b>
+                  <span>{a.trails.toLocaleString()} trails, checked {dayOf(a.trailsAt)}</span>
+                  <small>{a.state === "ready" ? `${a.radiusMi} mi` : "Part saved"}</small>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       {msg && <p className={"lp-msg lp-" + msg.tone} role={msg.tone === "warn" ? "alert" : "status"}>{msg.text}</p>}

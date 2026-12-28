@@ -21,6 +21,9 @@ import type { AtlasMapHandle, MapPoint } from "../components/AtlasMap";
 import { RouteGlyph } from "../components/RouteGlyph";
 import type { MapSpot } from "../components/DiscoveryMap";
 import { LocationPanel } from "../components/LocationPanel";
+import { SaveArea, dayOf } from "../components/SaveArea";
+import { asComplete, freshen, keptTrails } from "../lib/areas";
+import type { SavedArea } from "../lib/areas";
 import { ChipSelect, DiffTag, ToggleChip, VerdictChip } from "../components/bits";
 import { useActions } from "../components/PlaceSections";
 import { SpeciesArt, Tag } from "../components/atlasBits";
@@ -54,7 +57,9 @@ const LEN_OPTS: { key: LenBucket; label: string }[] = [
 ];
 const inLen = (mi: number, b: LenBucket) => b === "any" || (b === "short" ? mi < 3 : b === "mid" ? mi >= 3 && mi < 8 : mi >= 8);
 
-export type DiscoveryState = { state: "idle" } | { state: "loading" } | { state: "ok"; result: DiscoveryResult } | { state: "error" };
+/** Why a saved copy is on screen in place of a live answer. */
+type CopyWhy = "checking" | "offline" | "failed";
+export type DiscoveryState = { state: "idle" } | { state: "loading" } | { state: "ok"; result: DiscoveryResult; copy?: { area: SavedArea; whole: boolean; why: CopyWhy } } | { state: "error" };
 
 export interface ExploreHandle { showOnMap: (p: { id: string; lat: number; lon: number; name: string }) => void }
 
@@ -104,28 +109,44 @@ export const Explore = forwardRef<ExploreHandle, Props>(function Explore(
   const [shown, setShown] = useState(PAGE);
   const [dsel, setDsel] = useState<string | null>(null);
   const runId = useRef(0);
-  const run = useCallback(() => {
+  const run = useCallback(async () => {
     if (!origin) return;
     const id = ++runId.current;
     setDisc({ state: "loading" }); setShown(PAGE); setDsel(null);
+    /* a saved copy goes up at once and stays up unless the live answer is at least as complete */
+    const kept = await keptTrails(origin, radiusMi);
+    if (id !== runId.current) return;
+    const showCopy = (why: CopyWhy) => { if (kept) setDisc({ state: "ok", result: kept.result, copy: { area: kept.area, whole: kept.whole, why } }); };
+    if (kept && navigator.onLine === false) { showCopy("offline"); return; }
+    if (kept?.whole) showCopy("checking");
     const usable = (r: DiscoveryResult) => Object.values(r.status).some((x) => x.status === "ok") || r.atlas.length > 0;
     /* first answer without OpenStreetMap (slow), then the full one */
     discover(origin, radiusMi, TRAILS, fetch, (partial) => {
-      if (id === runId.current && usable(partial)) setDisc({ state: "ok", result: partial });
+      if (id === runId.current && !kept?.whole && usable(partial)) setDisc({ state: "ok", result: partial });
     })
       .then((result) => {
         if (id !== runId.current) return;
         const anyOk = Object.values(result.status).some((s) => s.status === "ok");
+        if (kept && !(anyOk && (!kept.whole || asComplete(result.status, kept.result.status)))) { showCopy("failed"); return; }
+        if (kept) void freshen(kept.area.id, result);
         setDisc(anyOk || result.atlas.length ? { state: "ok", result } : { state: "error" });
       })
-      .catch(() => { if (id === runId.current) setDisc({ state: "error" }); });
+      .catch(() => { if (id !== runId.current) return; if (kept) showCopy("failed"); else setDisc({ state: "error" }); });
   }, [origin?.lat, origin?.lon, radiusMi]);
-  useEffect(() => { run(); }, [run]);
+  useEffect(() => { void run(); }, [run]);
+  const copy = disc.state === "ok" ? disc.copy : undefined;
+  useEffect(() => {
+    if (copy?.why !== "offline") return;
+    window.addEventListener("online", run);
+    return () => window.removeEventListener("online", run);
+  }, [copy?.why, run]);
   useEffect(() => { if (origin && sort !== "near") setSort("near"); }, [origin?.lat, origin?.lon]);
   useEffect(() => { onFound?.(disc.state === "ok" ? disc.result.trails.length + disc.result.atlas.length : null); }, [disc]);
   useEffect(() => { if (disc.state === "ok" && disc.result.atlas.length) onNeedWx(); }, [disc, onNeedWx]);
 
   const found = disc.state === "ok" ? disc.result : null;
+  /* with no signal, the leaf season is the one saved for the middle of the area */
+  const leafPoint = copy?.why === "offline" && origin ? { ...origin, lat: copy.area.lat, lon: copy.area.lon, label: copy.area.label } : origin!;
   const dFiltered = useMemo(() => (found?.trails ?? []).filter((t) =>
     inLen(t.mappedMi, len) && (!dogs || /^(yes|leashed|leash|unleashed)/i.test(t.uses.dogs ?? "")) && matches(dq, t.name, t.manager)), [found, len, dogs, dq]);
   const dClassics = useMemo(() => (found?.atlas ?? []).filter((a) => matches(dq, a.trail.name, AREAS[a.trail.area]?.label)), [found, dq]);
@@ -297,7 +318,7 @@ export const Explore = forwardRef<ExploreHandle, Props>(function Explore(
       </section>
     )}
 
-    {!collection && origin && layer !== "trail" && <SpotLayer key={layer} kind={layer} origin={origin} />}
+    {!collection && origin && layer !== "trail" && <SpotLayer key={layer} kind={layer} origin={layer === "color" ? leafPoint : origin} />}
 
     {!collection && origin && layer === "trail" && (
       <div className="layout">
@@ -330,12 +351,23 @@ export const Explore = forwardRef<ExploreHandle, Props>(function Explore(
           {disc.state === "error" && (
             <div className="empty" role="alert">
               <p className="empty-title">The trail sources didn't answer.</p>
-              <p>{typeof navigator !== "undefined" && navigator.onLine === false ? "You're offline. Live trail search needs a connection; the trails you've saved are in your Journal." : "They may be busy. Try again in a moment."}</p>
+              <p>{typeof navigator !== "undefined" && navigator.onLine === false ? "You're offline. Live trail search needs a connection; areas and trails you've saved are in your Journal." : "They may be busy. Try again in a moment."}</p>
               <div className="id-actions">
                 <button type="button" className="pa-btn pa-primary" onClick={run}>Try again</button>
               </div>
             </div>
           )}
+          {copy && origin && (
+            <div className="copy-note" role="status">
+              <p>
+                <b>Your copy from {dayOf(copy.area.trailsAt)}.</b>{" "}
+                {copy.why === "checking" ? "Checking for changes…" : copy.why === "offline" ? "There's no signal, so nothing here is newer than that." : "Not every trail source answered just now, so this is still the fuller list."}
+                {!copy.whole && ` It covers the ${copy.area.radiusMi} miles around ${copy.area.label}, not everything in your search.`}
+              </p>
+              {copy.why === "failed" && <button type="button" className="pa-btn" onClick={run}>Try again</button>}
+            </div>
+          )}
+          {found && origin && <SaveArea origin={origin} radiusMi={radiusMi} />}
           {found && <>
             <div className="controls">
               <div className="search">
@@ -393,7 +425,7 @@ export const Explore = forwardRef<ExploreHandle, Props>(function Explore(
               )}
             </>}
             <footer className="ft">
-              <p>Sources, queried live: {statusLine(found)}. {SOURCE_META.osm.license}. Records are merged when the same named trail shows up in more than one source.</p>
+              <p>{copy ? `Sources, as saved ${dayOf(copy.area.trailsAt)}` : "Sources, queried live"}: {statusLine(found)}. {SOURCE_META.osm.license}. Records are merged when the same named trail shows up in more than one source.</p>
               <p>No live conditions or closures. Check with the land manager before you go.</p>
             </footer>
           </>}

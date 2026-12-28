@@ -1,4 +1,4 @@
-import { cached, getJson, store } from "./inat";
+import { cached, getJson, keptAnswer, store } from "./inat";
 import { parseWildSpecies } from "./wildlife";
 import type { WildSpecies } from "./wildlife";
 
@@ -15,6 +15,7 @@ const TERM = "term_id=36&term_value_id=39&verifiable=true";
 export const LEAF_RADIUS_MI = 50;
 const at = (lat: number, lon: number) => `lat=${lat.toFixed(2)}&lng=${lon.toFixed(2)}&radius=80`;
 const DAY = 86_400_000;
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 export interface LeafSeason { from: number; to: number; peak: number }
 
@@ -47,8 +48,15 @@ export function seasonText(s: LeafSeason, year = 2026): string {
   return a === b ? a : `${a} to ${b}`;
 }
 
+/** What each answer is filed under, here and in a saved area. */
+export const leafKey = {
+  weeks: (lat: number, lon: number) => `leafwk:${lat.toFixed(2)},${lon.toFixed(2)}`,
+  species: (lat: number, lon: number) => `leafsp:${lat.toFixed(2)},${lon.toFixed(2)}`,
+  photos: (lat: number, lon: number, from: Date, to: Date) => `leafph:${lat.toFixed(2)},${lon.toFixed(2)}:${iso(from)}:${iso(to)}`,
+};
+
 export async function fetchLeafWeeks(lat: number, lon: number, fetchImpl?: typeof fetch): Promise<number[] | null> {
-  const key = `leafwk:${lat.toFixed(2)},${lon.toFixed(2)}`;
+  const key = leafKey.weeks(lat, lon);
   const hit = cached<number[]>(key, 14 * DAY);
   if (hit) return hit;
   try {
@@ -57,11 +65,11 @@ export async function fetchLeafWeeks(lat: number, lon: number, fetchImpl?: typeo
     const out = Array.from({ length: 53 }, (_, i) => (typeof w[i + 1] === "number" ? w[i + 1] : 0));
     store(key, out);
     return out;
-  } catch { return null; }
+  } catch { return keptAnswer(key); }
 }
 
 export async function fetchLeafSpecies(lat: number, lon: number, fetchImpl?: typeof fetch): Promise<WildSpecies[] | null> {
-  const key = `leafsp:${lat.toFixed(2)},${lon.toFixed(2)}`;
+  const key = leafKey.species(lat, lon);
   const hit = cached<WildSpecies[]>(key, 14 * DAY);
   if (hit) return hit;
   try {
@@ -69,7 +77,7 @@ export async function fetchLeafSpecies(lat: number, lon: number, fetchImpl?: typ
     const out = parseWildSpecies(await getJson(`/observations/species_counts?${at(lat, lon)}&${TERM}&month=${months}&per_page=8`, fetchImpl));
     store(key, out);
     return out;
-  } catch { return null; }
+  } catch { return keptAnswer(key); }
 }
 
 export interface LeafPhoto { id: number; name: string; lat: number; lon: number; on: string }
@@ -82,8 +90,6 @@ export function parseLeafPhotos(j: any): LeafPhoto[] {
   });
 }
 
-const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-
 /** Which stretch of time the map should show: the last 30 days in season, otherwise the last peak that finished. */
 export function photoWindow(s: LeafSeason, now: Date): { from: Date; to: Date; live: boolean } {
   const w = weekOf(now), y = now.getFullYear();
@@ -94,14 +100,14 @@ export function photoWindow(s: LeafSeason, now: Date): { from: Date; to: Date; l
 }
 
 export async function fetchLeafPhotos(lat: number, lon: number, from: Date, to: Date, fetchImpl?: typeof fetch): Promise<LeafPhoto[] | null> {
-  const key = `leafph:${lat.toFixed(2)},${lon.toFixed(2)}:${iso(from)}:${iso(to)}`;
+  const key = leafKey.photos(lat, lon, from, to);
   const hit = cached<LeafPhoto[]>(key, 2 * DAY);
   if (hit) return hit;
   try {
     const out = parseLeafPhotos(await getJson(`/observations?${at(lat, lon)}&${TERM}&d1=${iso(from)}&d2=${iso(to)}&geoprivacy=open&taxon_geoprivacy=open&order_by=observed_on&per_page=200`, fetchImpl));
     store(key, out);
     return out;
-  } catch { return null; }
+  } catch { return keptAnswer(key); }
 }
 
 /** One photo per patch of ground (the newest), so a city park doesn't bury the map. */

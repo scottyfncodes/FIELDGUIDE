@@ -48,7 +48,7 @@ test("location refused → type a place → pick → nearby trails, merged → d
   await expect(d.getByRole("heading", { name: "Mesa Trail" })).toBeVisible();
   await expect(d.locator(".route-plate")).toBeVisible();
   await expect(d.getByText("Trail class 3 of 5: developed")).toBeVisible();
-  await expect(d.getByText(/up, one way along/)).toBeVisible();
+  await expect(d.getByText(/the uphill way along/)).toBeVisible();
   await expect(d.getByRole("link", { name: /directions to south mesa trailhead/i })).toHaveAttribute("href", /destination=39\.9901,-105\.2821/);
   await expect(d.locator(".src-list")).toContainText("Colorado Trail Explorer");
   await expect(d.locator(".src-list")).toContainText("OpenStreetMap");
