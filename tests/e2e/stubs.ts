@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { groundTile, terrainPng } from "../fixtures/ground";
 import { sourceResponse } from "../fixtures/sources";
 
 /* Deterministic network: a canned forecast, canned iNaturalist answers, no
@@ -10,6 +11,9 @@ export const BIRDS = [
   { id: 14823, name: "Sialia currucoides", preferred_common_name: "Mountain Bluebird", iconic_taxon_name: "Aves", count: 42 },
   { id: 9083, name: "Cyanocitta stelleri", preferred_common_name: "Steller's Jay", iconic_taxon_name: "Aves", count: 120 },
 ];
+
+const HILL = terrainPng((x, y) => 1900 + 260 * Math.sin((x / 256) * Math.PI * 2) * Math.sin((y / 256) * Math.PI * 2));
+const GROUND = Buffer.from(groundTile());
 
 export async function stubNetwork(page: Page, errors: string[]) {
   page.on("pageerror", (e) => errors.push(e.message));
@@ -26,6 +30,11 @@ export async function stubNetwork(page: Page, errors: string[]) {
       return body === undefined ? r.fulfill({ status: 404, body: "" }) : r.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
     });
   }
+  /* the ground under the trails: one hill per elevation tile, one test vector tile everywhere */
+  await ctx.route("https://s3.amazonaws.com/elevation-tiles-prod/**", (r) => r.fulfill({ contentType: "image/png", body: HILL }));
+  await ctx.route("https://tiles.openfreemap.org/**", (r) => r.request().url().endsWith("/planet")
+    ? r.fulfill({ contentType: "application/json", body: JSON.stringify({ tiles: ["https://tiles.openfreemap.org/planet/test/{z}/{x}/{y}.pbf"], maxzoom: 14 }) })
+    : r.fulfill({ contentType: "application/x-protobuf", body: GROUND }));
   /* photo recognition: off unless a test switches it on */
   await ctx.route("**/api/identify", (r) => r.request().method() === "GET"
     ? r.fulfill({ contentType: "application/json", body: JSON.stringify({ configured: false, model: null }) })

@@ -107,6 +107,27 @@ What's shown and how it's labelled:
   mapped trailhead, the sheet warns that the point may lack road access.
 - No live conditions or closures are claimed anywhere.
 
+### The ground under the trails
+
+The trail map (`components/DiscoveryMap.tsx`) prints the found trails on a real quad sheet,
+drawn on the phone by `components/MapGround.tsx` and `lib/ground/`:
+
+| Layer | Source | Cost and terms |
+| --- | --- | --- |
+| Hill shading, contour lines, contour heights | Terrain Tiles on AWS Open Data (USGS 3DEP, SRTM and others), "terrarium" PNGs | free, keyless, CORS open; credited under the map |
+| Water, parks, woods, roads, highway shields, place and summit names | OpenStreetMap as vector tiles from OpenFreeMap (OpenMapTiles layout) | free, keyless; © OpenStreetMap, OpenMapTiles and OpenFreeMap credited under the map |
+
+- **True, not decorative.** The contour interval is worked out from the relief on show and
+  printed in the key. Rings are real straight-line circles. Footpaths in the map tiles are left
+  out: the sheet's trails come only from the trail sources above. Line weight is mapped length
+  (under 1 mi, 1 to 3 mi, 3 mi and up).
+- **Elevations are decoded from the PNG bytes**, never read back from a canvas: Safari and Brave
+  add noise to canvas readback, and one step of noise there is a 256 m cliff.
+- **Privacy:** which tiles are asked for depends only on the map center rounded to 0.01°, the
+  same promise the trail search makes (`tilesFor` in `lib/ground/sheet.ts`).
+- **When it fails** the map stays plain paper, the trails still draw, and the key says what
+  didn't load. Nothing is saved on the device or cached by the service worker.
+
 A searched trail can be **saved**, or have finds and outings logged at it. A compact
 snapshot (simplified geometry plus attributes) is kept in the atlas store under
 `found`, and stays as long as something points at it.

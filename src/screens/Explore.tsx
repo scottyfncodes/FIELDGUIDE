@@ -316,35 +316,23 @@ export const Explore = forwardRef<ExploreHandle, Props>(function Explore(
     {layer === "trail" && origin && !classics && (
       <div className="layout">
         <section className="map-col" aria-label="Trail map">
-          {disc.state === "ok" ? (
-            <DiscoveryMap origin={origin} radiusMi={radiusMi} trails={dFiltered} selected={dsel}
-              classics={dClassics.map((a) => ({ id: a.trail.id, name: a.trail.name, lat: a.trail.lat, lon: a.trail.lon }))}
-              onSelect={setDsel} onSelectClassic={(id) => openTrail(id)}>
-              {selFound && (
-                <div className="preview" role="group" aria-label={`Selected: ${selFound.name}`}>
-                  <button type="button" className="preview-main" onClick={() => openFound(selFound.id)}>
-                    <span className="preview-eyebrow">{fmtMi(selFound.nearest.mi)} away · straight line</span>
-                    <span className="preview-name">{selFound.name}</span>
-                    <span className="preview-meta">{selFound.mappedMi} mi mapped{selFound.manager ? ` · ${selFound.manager}` : ""}</span>
-                  </button>
-                  <button type="button" className="preview-x" onClick={() => setDsel(null)} aria-label="Dismiss">✕</button>
-                  <button type="button" className="preview-go" onClick={() => openFound(selFound.id)} aria-label={`Open details for ${selFound.name}`}>
-                    Details <span aria-hidden="true">→</span>
-                  </button>
-                </div>
-              )}
-            </DiscoveryMap>
-          ) : (
-            <div className="dm-frame dm-wait" aria-hidden="true">
-              <span className="start-star-big">★</span>
-            </div>
-          )}
-          <div className="map-key" aria-hidden="true">
-            <span><i className="k k-line" />mapped trail</span>
-            <span><i className="k k-th" />trailhead</span>
-            <span><i className="k" />atlas classic</span>
-            <span className="k-ring">◌ straight-line miles</span>
-          </div>
+          <DiscoveryMap origin={origin} radiusMi={radiusMi} trails={dFiltered} selected={dsel} searching={disc.state === "loading"}
+            classics={dClassics.map((a) => ({ id: a.trail.id, name: a.trail.name, lat: a.trail.lat, lon: a.trail.lon }))}
+            onSelect={setDsel} onSelectClassic={(id) => openTrail(id)}>
+            {selFound && (
+              <div className="preview" role="group" aria-label={`Selected: ${selFound.name}`}>
+                <button type="button" className="preview-main" onClick={() => openFound(selFound.id)}>
+                  <span className="preview-eyebrow">{fmtMi(selFound.nearest.mi)} straight line</span>
+                  <span className="preview-name">{selFound.name}</span>
+                  <span className="preview-meta">{selFound.mappedMi} mi mapped{selFound.manager ? ` · ${selFound.manager}` : ""}</span>
+                </button>
+                <button type="button" className="preview-x" onClick={() => setDsel(null)} aria-label="Dismiss">✕</button>
+                <button type="button" className="preview-go" onClick={() => openFound(selFound.id)} aria-label={`Open details for ${selFound.name}`}>
+                  Details <span aria-hidden="true">→</span>
+                </button>
+              </div>
+            )}
+          </DiscoveryMap>
         </section>
 
         <section className="list-col" aria-label="Trails near you">

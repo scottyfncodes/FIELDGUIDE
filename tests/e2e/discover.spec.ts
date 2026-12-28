@@ -84,6 +84,44 @@ test("location allowed → trails around the fix; the radius re-queries", async 
   await expect(list.getByText(/within 25 mi/)).toBeVisible();
 });
 
+test("the trail map prints real ground, zooms, and says so when the ground is missing", async ({ page, context }, info) => {
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: 40.0, longitude: -105.28, accuracy: 20 });
+  await page.goto("/");
+  await page.getByRole("button", { name: /use my location/i }).click();
+  const map = page.getByRole("region", { name: "Trail map" });
+  await expect(map.locator(".dm-ground[data-ready=true]")).toHaveCount(1);
+  await expect(map.getByText(/Contour every [\d,]+ ft/)).toBeVisible();
+  /* names from the ground, whichever fit this frame */
+  await expect(map.locator(".gn-city, .gn-town").first()).toBeVisible();
+  await expect(map.getByRole("link", { name: "OpenStreetMap" })).toBeVisible();
+  /* ink on the canvas, not a blank sheet */
+  const colors = await map.locator(".dm-ground").evaluate((c: HTMLCanvasElement) => {
+    const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data, seen = new Set<string>();
+    for (let i = 0; i < d.length; i += 4 * 997) seen.add(`${d[i] >> 4},${d[i + 1] >> 4},${d[i + 2] >> 4}`);
+    return seen.size;
+  });
+  expect(colors).toBeGreaterThan(8);
+  await noOverflow(page);
+  await shot(page, info, "02b-ground");
+  const bar = map.locator(".dm-bar-lbl"), before = await bar.textContent();
+  for (let i = 0; i < 3; i++) await map.getByRole("button", { name: "Zoom in" }).click();
+  await expect(bar).not.toHaveText(before!);
+  await map.getByRole("button", { name: "Fit the search area" }).click();
+  await expect(bar).toHaveText(before!);
+});
+
+test("with no ground tiles the trails still draw and the map says why it's plain", async ({ page, context }) => {
+  await context.route(/elevation-tiles-prod|openfreemap/, (r) => r.fulfill({ status: 200, contentType: "text/plain", body: "busy" }));
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: 40.0, longitude: -105.28, accuracy: 20 });
+  await page.goto("/");
+  await page.getByRole("button", { name: /use my location/i }).click();
+  const map = page.getByRole("region", { name: "Trail map" });
+  await expect(map.getByText(/map background didn't load/i)).toBeVisible();
+  await expect(map.locator(".dm-trail").first()).toBeVisible();
+});
+
 test("wildlife without photo recognition: compare with birds seen nearby → save with rough location → journal", async ({ page, context }, info) => {
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({ latitude: 40.0, longitude: -105.28, accuracy: 20 });
