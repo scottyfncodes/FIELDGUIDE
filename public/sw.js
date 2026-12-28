@@ -9,8 +9,9 @@
      page is only shown once the files it needs are here too, and it never
      replaces the saved page: that one belongs with this version's files.
    - Built assets (hashed filenames), icons: cache first.
-   - Live data (forecast, alerts, trail sources, iNaturalist) is never cached
-     here; the app keeps its own dated copies.
+   - Live data (forecast, alerts, trail sources, map squares, iNaturalist) is
+     never cached here; the app keeps its own dated copies. Saved areas live in
+     IndexedDB (src/lib/ground/kept.ts), so no cleanup here can reach them.
    - /api/ (the identify function) always goes to the network.
    BUILD and PRECACHE are filled in by the build (vite.config.ts); in dev they
    keep these defaults. */

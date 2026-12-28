@@ -29,6 +29,8 @@ Run `npm run check` (typecheck, unit tests, build, e2e) before pushing.
   suggested name is resolved to a taxon by exact scientific name once, then only the id is used.
 - No preset starting towns and no home state: discovery starts from the person's location or a
   place they typed, and Colorado-only material stays behind `src/lib/guideArea.ts`. Distances are straight lines unless routed; say so. docs/DISCOVERY.md has the sources.
+- Saved areas (`src/lib/areas.ts`) are dated copies: show the date, never let a poorer live answer replace
+  one, and stay inside OpenFreeMap's offline-download limits (`src/lib/ground/plan.ts`, docs/DISCOVERY.md).
 - Photo recognition is a suggestion from the picture alone, capped by photo quality.
   Location is context for ranking within a tier, never proof. Never send location to the model.
 - Don't change or remove the `co-trail-*` localStorage keys: existing users' logs live there.

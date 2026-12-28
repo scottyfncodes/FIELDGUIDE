@@ -373,7 +373,7 @@ describe("location-first discovery", () => {
     expect(within(dlg).getByText(/in a straight line/)).toBeTruthy();
     const dir = within(dlg).getByRole("link", { name: /directions to south mesa trailhead/i }) as HTMLAnchorElement;
     expect(dir.href).toContain("destination=39.9901,-105.2821");
-    await waitFor(() => expect(within(dlg).getByText(/up, one way along/)).toBeTruthy());
+    await waitFor(() => expect(within(dlg).getByText(/the uphill way along/)).toBeTruthy());
     await user.click(within(dlg).getByRole("button", { name: "Save trail" }));
     const saved = JSON.parse(window.localStorage.getItem("co-field-atlas-v1")!);
     expect(saved.found[0]).toMatchObject({ name: "Mesa Trail" });

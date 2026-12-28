@@ -6,6 +6,7 @@ import type { SourceKey } from "../lib/trailSources";
 import { activeOuting, endOuting, foundSnapshot, isSaved, keepFound, startOuting, toggleSavedFound, useAtlas } from "../lib/atlas";
 import type { FoundSnapshot } from "../lib/atlas";
 import { placeByRef } from "../lib/places";
+import { keptElevations } from "../lib/ground/terrain";
 import { directionsUrl, haversineMi } from "../lib/geo";
 import { bookHours, fmtHours } from "../lib/trails";
 import { TRAILS } from "../data/trails";
@@ -121,6 +122,8 @@ export function RoutePlate({ v }: { v: Pick<FoundView, "paths" | "trailhead"> })
   );
 }
 
+/* which end a mapped line starts from means nothing, so count the climb the way it goes up */
+const uphill = ({ up, down }: { up: number; down: number }) => ({ up: Math.max(up, down), down: Math.min(up, down) });
 const yesNo = (v: string | undefined) => (v ? v.replace(/_/g, " ") : null);
 
 export function FoundTrailDetail({ id, origin, onClose }: { id: string; origin: Origin | null; onClose: () => void }) {
@@ -133,17 +136,19 @@ export function FoundTrailDetail({ id, origin, onClose }: { id: string; origin: 
   const v = live ? viewOf(live) : snap ? viewOfSnapshot(snap) : null;
   useEffect(() => { closeRef.current?.focus({ preventScroll: true }); }, [id]);
 
-  const [climb, setClimb] = useState<{ state: "loading" } | { state: "ok"; up: number; down: number; mi: number } | { state: "failed" }>({ state: "loading" });
+  const [climb, setClimb] = useState<{ state: "loading" } | { state: "ok"; up: number; down: number; mi: number; from: "live" | "saved" } | { state: "failed" }>({ state: "loading" });
   useEffect(() => {
     if (!v) return;
     let alive = true;
     const line = longestPath(v.paths);
     const mi = pathMi(line);
     setClimb({ state: "loading" });
-    fetchElevations(resample(line, Math.min(100, Math.max(8, Math.round(mi * 12))))).then((e) => {
-      if (!alive) return;
-      setClimb(e ? { state: "ok", ...climbFt(e), mi } : { state: "failed" });
-    });
+    const pts = resample(line, Math.min(100, Math.max(8, Math.round(mi * 12))));
+    void (async () => {
+      const live = navigator.onLine === false ? null : await fetchElevations(pts);
+      const e = live ?? (await keptElevations(pts)); // a saved area's own terrain
+      if (alive) setClimb(e ? { state: "ok", ...uphill(climbFt(e)), mi, from: live ? "live" : "saved" } : { state: "failed" });
+    })();
     return () => { alive = false; };
   }, [id, !!v]);
 
@@ -217,12 +222,11 @@ export function FoundTrailDetail({ id, origin, onClose }: { id: string; origin: 
       <dl className="stats">
         <div><dt>Mapped</dt><dd>{v.mappedMi ? `${v.mappedMi} mi` : "Unknown"}<small>all sections, not a loop</small></dd></div>
         <div><dt>Elevation</dt><dd>{v.elevMinFt != null && v.elevMaxFt != null ? `${v.elevMinFt.toLocaleString()}–${v.elevMaxFt.toLocaleString()} ft` : "Unknown"}<small>{v.elevMinFt != null ? "low to high point" : "not in the source"}</small></dd></div>
-        <div><dt>Climb</dt><dd>{climb.state === "ok" ? `~${climb.up.toLocaleString()} ft` : climb.state === "loading" ? "…" : "Unknown"}<small>{climb.state === "ok" ? `up, one way along ${fmtMi(climb.mi)}` : climb.state === "failed" ? "terrain data unavailable" : "computing"}</small></dd></div>
+        <div><dt>Climb</dt><dd>{climb.state === "ok" ? `~${climb.up.toLocaleString()} ft` : climb.state === "loading" ? "…" : "Unknown"}<small>{climb.state === "ok" ? `the uphill way along ${fmtMi(climb.mi)}` : climb.state === "failed" ? "terrain data unavailable" : "computing"}</small></dd></div>
         <div><dt>Time</dt><dd>{hours != null ? `~${fmtHours(hours)}` : "Unknown"}<small>{hours != null ? "book-time estimate, one way" : " "}</small></dd></div>
       </dl>
       <p className="quiet small stats-note">
-        Mapped length and elevation come from {srcKeys.filter((k) => k !== "atlas").map((k) => SOURCE_META[k]?.label ?? k).join(" and ")}. Climb is <Tag p="computed" /> from a 90 m terrain model
-        (Open-Meteo, Copernicus DEM) along the longest mapped section. Time is an <Tag p="estimate" /> by book time: 30 min a mile plus 30 min per 1,000 ft.
+        Mapped length and elevation come from {srcKeys.filter((k) => k !== "atlas").map((k) => SOURCE_META[k]?.label ?? k).join(" and ")}. Climb is <Tag p="computed" /> from {climb.state === "ok" && climb.from === "saved" ? "your saved map's terrain (USGS and others)" : "a 90 m terrain model (Open-Meteo, Copernicus DEM)"} along the longest mapped section. Time is an <Tag p="estimate" /> by book time: 30 min a mile plus 30 min per 1,000 ft.
       </p>
 
       <section className="det-sec">

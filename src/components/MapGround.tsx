@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef } from "react";
-import { FEATURES_MAX_Z, fetchFeatures } from "../lib/ground/features";
+import { fetchFeatures } from "../lib/ground/features";
 import type { GroundLabel } from "../lib/ground/features";
-import { TERRAIN_MAX_Z } from "../lib/ground/terrain";
+import type { Detail } from "../lib/ground/plan";
 import type { LandAnswer, LandAsk } from "../lib/ground/terrain.worker";
 import { drawGround, inkLand, inkTile } from "../lib/ground/draw";
 import type { TerrainInk, VecInk } from "../lib/ground/draw";
 import { TileShelf } from "../lib/ground/tiles";
-import { tileKeys, tilesFor, zoomFor } from "../lib/ground/sheet";
+import { FEATURES_MAX_Z, TERRAIN_MAX_Z, tileKeys, tilesFor, zoomFor } from "../lib/ground/sheet";
 import type { Sheet, View } from "../lib/ground/sheet";
 
 /* ============================================================
@@ -19,6 +19,7 @@ import type { Sheet, View } from "../lib/ground/sheet";
 
 const MARGIN = 80; // drawn past the frame on every side, so a pan has paper to show
 const SETTLE_MS = 110;
+const SLOW_MS = 4000; // with a saved map to hand, a weak signal gets this long
 
 const features = new TileShelf(
   (z, x, y) => fetchFeatures(z, x, y).then((s): { ink: VecInk; labels: GroundLabel[] } => ({ ink: inkTile(s), labels: s.labels })), 60);
@@ -35,13 +36,17 @@ export const canDrawGround = () => typeof Path2D !== "undefined" && typeof Worke
 
 interface Props {
   sheet: Sheet; view: View; size: { w: number; h: number };
+  /** the closest map levels saved on the device here, if any: what to fall back on when closer ones don't come */
+  saved: Detail | null;
   onDrawn: (labels: GroundLabel[], info: GroundInfo, zoom: number) => void;
 }
 
-export function MapGround({ sheet, view, size, onDrawn }: Props) {
+export function MapGround({ sheet, view, size, saved, onDrawn }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const now = useRef({ sheet, view, size, onDrawn });
-  now.current = { sheet, view, size, onDrawn };
+  const now = useRef({ sheet, view, size, saved, onDrawn });
+  now.current = { sheet, view, size, saved, onDrawn };
+  /* closer squares than the saved ones: how long to wait for them, and when to ask again after giving up */
+  const reach = useRef({ since: 0, giveUpUntil: 0 });
   const drawn = useRef<{ sheet: Sheet; view: View; z: number; size: { w: number; h: number } } | null>(null);
   const land = useRef<{ key: string; ink: TerrainInk } | null>(null);
   const surveyor = useRef<{ worker: Worker; asked: number; answered: number; lost: boolean } | null>(null);
@@ -60,19 +65,30 @@ export function MapGround({ sheet, view, size, onDrawn }: Props) {
 
   /* `ask`: the view may have changed, so check the land too. Off when the redraw is itself the answer. */
   function redraw(ask = true) {
-    const c = canvas.current, { sheet: sh, view: v, size: s } = now.current;
+    const c = canvas.current, { sheet: sh, view: v, size: s, saved: own } = now.current;
     if (!alive.current || !c) return;
     const w = s.w + MARGIN * 2, h = s.h + MARGIN * 2;
     const arrived = () => { if (alive.current) later(60); };
 
     const z = zoomFor(sh, v.k, 512);
-    const vr = tilesFor(sh, v, w, h, Math.max(0, Math.min(FEATURES_MAX_Z, Math.round(z + 0.3))));
-    const tr = tilesFor(sh, v, w, h, Math.max(0, Math.min(TERRAIN_MAX_Z, Math.round(z + 0.6))));
+    const far = own && (navigator.onLine === false || Date.now() < reach.current.giveUpUntil);
+    const vr = tilesFor(sh, v, w, h, Math.max(0, Math.min(far ? own.vec : FEATURES_MAX_Z, Math.round(z + 0.3))));
+    const tr = tilesFor(sh, v, w, h, Math.max(0, Math.min(far ? own.land : TERRAIN_MAX_Z, Math.round(z + 0.6))));
     const vecKeys = tileKeys(vr);
     for (const t of vecKeys) features.want(vr.z, t.x, t.y, arrived);
 
     const vec = vecKeys.map((t) => ({ ...t, tile: features.get(`${vr.z}/${t.x}/${t.y}`), failed: features.failed(`${vr.z}/${t.x}/${t.y}`) }));
     const waiting = vec.some((t) => !t.tile && !t.failed);
+    if (own && !far && (vr.z > own.vec || tr.z > own.land)) {
+      const r = reach.current, late = waiting || (surveyor.current && surveyor.current.answered !== surveyor.current.asked);
+      if (!late) r.since = 0;
+      else if (!r.since) { r.since = Date.now(); later(SLOW_MS + 50); }
+      if (vec.some((t) => t.failed) || surveyor.current?.lost || (late && Date.now() - r.since > SLOW_MS)) {
+        reach.current = { since: 0, giveUpUntil: Date.now() + 30_000 };
+        redraw();
+        return;
+      }
+    }
     /* zooming to a new level: keep the old drawing up until the new one is ready */
     if (waiting && drawn.current?.sheet === sh && drawn.current.z !== vr.z && drawn.current.z >= 0) return;
 
@@ -141,6 +157,6 @@ export function MapGround({ sheet, view, size, onDrawn }: Props) {
       if (r === 1 && drift > MARGIN * 0.8) { clearTimeout(timer.current); redraw(); return; }
       later(SETTLE_MS);
     } else { drawn.current = null; land.current = null; later(0); }
-  }, [sheet, view, size.w, size.h]);
+  }, [sheet, view, size.w, size.h, saved?.vec, saved?.land]);
   return <canvas ref={canvas} className="dm-ground" aria-hidden="true" />;
 }

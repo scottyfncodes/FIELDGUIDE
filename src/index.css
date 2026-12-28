@@ -1885,3 +1885,39 @@ a.preview-go { display: inline-flex; align-items: center; justify-content: cente
 .part-map .pa-btn { margin-top: 10px; }
 .part-wait, .part-map[role="status"] > * { animation: part-in 0.2s 0.35s both; }
 @keyframes part-in { from { opacity: 0; } }
+
+/* ---- saved areas: an index map of squares, inked as they arrive ---- */
+.savearea { margin: 12px 0 14px; padding: 12px; background: var(--card); border: 1.5px solid var(--ink); box-shadow: inset 0 0 0 3px var(--card), inset 0 0 0 4px var(--ink-faint); }
+.sv { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 14px; align-items: center; }
+.sv-index { width: 100%; height: auto; display: block; }
+.sv-index rect { fill: var(--paper-2); stroke: rgba(36, 30, 18, 0.28); stroke-width: 0.6; transition: fill 0.35s; }
+.sv-index rect.in { fill: var(--pine); stroke: var(--pine); }
+.sv-index circle { fill: none; stroke: var(--contour); stroke-width: 1.4; }
+.sv-index path { fill: var(--marigold); stroke: var(--ink); stroke-width: 1; stroke-linejoin: round; }
+.sv-text h2, .sv-text h4 { margin: 0 0 3px; font-size: 18px; font-weight: 800; font-stretch: 85%; line-height: 1.15; color: var(--forest); overflow-wrap: anywhere; }
+.sv-text p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--ink-soft); }
+.sv-text .sv-meta { margin: 4px 0; font-family: var(--mono); font-size: 12.5px; line-height: 1.5; color: var(--ink); }
+.sv-text .progress { margin: 6px 0 2px; }
+.sv-text .progress span { transition: width 0.2s; }
+.sv-go { width: 100%; min-height: 48px; margin-top: 12px; }
+.sv-warn { margin: 10px 0 0; padding: 7px 10px; font-size: 13.5px; line-height: 1.45; background: var(--paper-2); border: 1px solid var(--ink-faint); color: var(--ink); }
+.sv-note { margin: 8px 0 0; font-size: 13px; line-height: 1.45; color: var(--ink-soft); }
+.sv-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.sv-actions p { flex: 1 0 100%; margin: 0; font-size: 14px; }
+.sv-actions .pa-btn { flex: 1 1 0; min-height: var(--tap); }
+.sv-more { margin-top: 6px; }
+.sv-more summary { display: flex; align-items: center; min-height: var(--tap); font-size: 14px; font-weight: 600; color: var(--pine); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; list-style: none; }
+.sv-more summary::-webkit-details-marker { display: none; }
+.sv-more dl { margin: 0; font-size: 14px; line-height: 1.5; }
+.sv-more dl > div { padding: 8px 0; border-top: 1px solid var(--ink-faint); }
+.sv-more dt { font-family: var(--mono); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--contour-text); }
+.sv-more dd { margin: 2px 0 0; }
+.copy-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 12px 0 0; padding: 9px 12px; background: var(--celadon); border: 1px solid var(--pine-2); }
+.copy-note p { flex: 1 1 220px; margin: 0; font-size: 14px; line-height: 1.45; }
+.copy-note .pa-btn { min-height: var(--tap); }
+.saved-areas { margin: 22px 0 6px; }
+.saved-areas ul { list-style: none; margin: 0; padding: 0; }
+.saved-areas li { padding: 14px 0; border-bottom: 1px solid var(--ink-faint); }
+.saved-areas .sv { grid-template-columns: 76px minmax(0, 1fr); }
+.saved-areas .sv-actions { margin-top: 10px; }
+@media (prefers-reduced-motion: reduce) { .sv-index rect, .sv-text .progress span { transition: none; } }

@@ -201,7 +201,10 @@ export default function App() {
           </div>
           <ErrorBoundary resetKey={here} fallback={screenCrash}>
           {route.tab === "identify" && <Identify at={(placeByRef(route.params.at)?.ref) ?? null} near={origin} onDone={() => { nav.go({ tab: "atlas", sheet: null, params: {} }, { replace: true }); window.scrollTo({ top: 0 }); }} />}
-          {route.tab === "atlas" && <Atlas log={log} near={origin} />}
+          {route.tab === "atlas" && <Atlas log={log} near={origin} onArea={(a) => {
+            chooseRadius(a.radiusMi); chooseOrigin({ kind: a.kind, lat: a.lat, lon: a.lon, label: a.label });
+            nav.go({ tab: "explore", sheet: null, params: {} }); window.scrollTo({ top: 0 });
+          }} />}
           {route.tab === "quests" && <Quests near={origin} />}
           {route.tab === "safety" && <Safety params={route.params} origin={origin}
             go={(params, o) => nav.go({ tab: "safety", sheet: null, params }, o)} />}

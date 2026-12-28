@@ -353,8 +353,24 @@ export async function discover(
   if (onPartial && !osmDone) onPartial(assemble(origin, radiusMi, atlas, cot, fed, null));
   const osm = await osmP;
   const result = assemble(origin, radiusMi, atlas, cot, fed, osm);
-  if (Object.values(result.status).some((s) => s.status === "ok")) memo.set(key, { ...result, _raw: { cot, fed, osm } });
+  /* an answer with a source missing isn't kept: "Try again" has to really ask again */
+  const said = Object.values(result.status);
+  if (said.some((s) => s.status === "ok") && !said.some((s) => s.status === "error")) memo.set(key, { ...result, _raw: { cot, fed, osm } });
   return result;
+}
+
+/** Kept trails measured from a new point: the ones within the radius, nearest first. */
+export function rerank(trails: FoundTrail[], origin: Origin, radiusMi: number, atlas: Trail[], status: DiscoveryResult["status"], at: number): DiscoveryResult {
+  const near = trails.map((t) => ({ ...t, nearest: nearestPoint(t.paths, origin.lat, origin.lon) })).filter((t) => t.nearest.mi <= radiusMi);
+  near.sort((a, b) => a.nearest.mi - b.nearest.mi || a.name.localeCompare(b.name));
+  near.forEach((t) => byId.set(t.id, t));
+  bump();
+  const matched = new Set(trails.map((t) => t.atlasId));
+  return {
+    origin, radiusMi, trails: near, status, at,
+    atlas: atlas.filter((a) => !matched.has(a.id)).map((trail) => ({ trail, mi: haversineMi(origin.lat, origin.lon, trail.lat, trail.lon) }))
+      .filter((a) => a.mi <= radiusMi).sort((a, b) => a.mi - b.mi),
+  };
 }
 
 export function _clearDiscovery() { memo.clear(); byId.clear(); bump(); }

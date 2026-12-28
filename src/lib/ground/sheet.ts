@@ -34,6 +34,9 @@ export function ringPoints(lat: number, lon: number, mi: number, n: number): [nu
   });
 }
 
+/** The closest levels the map services have: features (OpenFreeMap) and elevations (Terrain Tiles). */
+export const FEATURES_MAX_Z = 14, TERRAIN_MAX_Z = 13;
+
 export interface View { cx: number; cy: number; k: number }
 export interface TileRange { z: number; x0: number; x1: number; y0: number; y1: number }
 

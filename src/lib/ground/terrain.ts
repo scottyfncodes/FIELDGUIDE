@@ -8,10 +8,11 @@
    Safari and Brave add noise to canvas readback to stop fingerprinting, and
    one step of noise in the red channel is a 256 m cliff. */
 import type { TileRange } from "./sheet";
-import { tileKeys } from "./sheet";
+import { TERRAIN_MAX_Z, tileKeys } from "./sheet";
+import { keptTile } from "./kept";
+import { pull } from "./pull";
 
 export const TERRAIN_URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium";
-export const TERRAIN_MAX_Z = 13;
 const N = 256;
 const FT = 3.28084;
 
@@ -52,11 +53,15 @@ export async function decodePng(buf: ArrayBuffer): Promise<{ w: number; h: numbe
   return { w, h, rgb };
 }
 
-/** One tile's elevations in feet, row by row from the northwest corner. */
-export async function fetchHeights(z: number, x: number, y: number): Promise<Float32Array> {
-  const res = await fetch(`${TERRAIN_URL}/${z}/${x}/${y}.png`, { signal: AbortSignal.timeout(15_000) });
-  if (!res.ok) throw new Error(`terrain ${res.status}`);
-  const { w, h, rgb } = await decodePng(await res.arrayBuffer());
+/** One tile's bytes, straight from the service. */
+export const loadTerrain = (z: number, x: number, y: number, stop?: AbortSignal): Promise<ArrayBuffer> => pull(`${TERRAIN_URL}/${z}/${x}/${y}.png`, stop);
+
+/** One tile's elevations in feet, row by row from the northwest corner. From a saved area if it's there. */
+export const fetchHeights = async (z: number, x: number, y: number): Promise<Float32Array> =>
+  heightsOf((await keptTile("t", z, x, y)) ?? (await loadTerrain(z, x, y)));
+
+async function heightsOf(png: ArrayBuffer): Promise<Float32Array> {
+  const { w, h, rgb } = await decodePng(png);
   if (w !== N || h !== N) throw new Error("unexpected tile size");
   const out = new Float32Array(N * N);
   for (let i = 0; i < out.length; i++) out[i] = (rgb[i * 3] * 256 + rgb[i * 3 + 1] + rgb[i * 3 + 2] / 256 - 32768) * FT;
@@ -232,4 +237,22 @@ export function contourLabels(lines: Contour[]): ContourLabel[] {
     }
   }
   return out;
+}
+
+/** Elevations in meters along a line, read from saved terrain. Null unless every point has a saved square under it. */
+export async function keptElevations(pts: [number, number][]): Promise<number[] | null> {
+  if (!pts.length) return null;
+  const squares = new Map<string, Promise<Float32Array | null>>();
+  const at = async (lat: number, lon: number): Promise<number | null> => {
+    const u = (lon + 180) / 360, v = 0.5 - Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / (2 * Math.PI);
+    for (let z = TERRAIN_MAX_Z; z >= 11; z--) { // wider squares are too coarse to add up a climb
+      const px = u * 2 ** z, py = v * 2 ** z, x = Math.floor(px), y = Math.floor(py), key = `${z}/${x}/${y}`;
+      if (!squares.has(key)) squares.set(key, keptTile("t", z, x, y).then((b) => (b ? heightsOf(b) : null)).catch(() => null));
+      const h = await squares.get(key);
+      if (h) return h[Math.floor((py - y) * N) * N + Math.floor((px - x) * N)] / FT;
+    }
+    return null;
+  };
+  const out = await Promise.all(pts.map(([la, lo]) => at(la, lo)));
+  return out.every((m): m is number => m != null && Number.isFinite(m)) ? out : null;
 }

@@ -41,6 +41,12 @@ export function store(key: string, v: unknown) {
   saveKey(CACHE_KEY, c);
 }
 
+/* Answers kept with a saved area (areas.ts). They don't expire, so they're only
+   used when the live answer can't be had. */
+const kept = new Map<string, unknown>();
+export const keepAnswer = (key: string, v: unknown) => { kept.set(key, v); };
+export const keptAnswer = <T>(key: string): T | null => (kept.get(key) as T | undefined) ?? null;
+
 export async function getJson(path: string, fetchImpl: typeof fetch = fetch): Promise<any> {
   const ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
   const timer = setTimeout(() => ctl?.abort(), 9000);

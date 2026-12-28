@@ -27,6 +27,10 @@ material from the SOS Offline Survival Guide; see [docs/SAFETY.md](docs/SAFETY.m
   place page has directions, save, start an outing, log a find, your finds there, and plant
   species recorded nearby on iNaturalist. Dark-sky pages compute tonight's darkness and Moon
   on the phone; fall-color and trail pages take a leaf check.
+- **Save this area.** Up to 25 miles around any search point, kept on the phone for places with no
+  signal: the trail list and details, the real map down to contour lines, climb, and the leaf season.
+  Every copy shows its date and is checked again when there's signal. See
+  [docs/DISCOVERY.md](docs/DISCOVERY.md#saved-areas-no-signal).
 - **Nature ID.** Plants, birds, insects and other animals: compare your photo with species
   recorded nearby on iNaturalist, or search by name. In Colorado, plants start with a
   field key instead: answer a few questions and it suggests matches as strong, possible or
@@ -77,7 +81,7 @@ npm run dev          # http://localhost:5173
   fetched right after, Safety first. A part that fails shows a retry where it belongs.
 - `public/sw.js` saves the whole build. After a deploy it shows the new version only once its files
   are here; until then the saved one opens. `tests/e2e/loading.spec.ts` drops and stalls requests
-  to hold all of this in place.
+  to hold all of this in place, and `tests/e2e/offline-area.spec.ts` does the same for saved areas.
 
 ## Layout
 
