@@ -123,6 +123,7 @@ test("tab bar and key controls are finger-sized on phones", async ({ page }) => 
   await startAt(page, "denver");
   await page.goto("/#identify");
   for (const s of [".kind-btn"]) {
+    await page.locator(s).first().waitFor();
     const boxes = await page.locator(s).evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => [r.width, r.height]));
     expect(boxes).toHaveLength(4);
     for (const [w, h] of boxes) expect(Math.min(w, h), `${s} ${w}x${h}`).toBeGreaterThanOrEqual(44);

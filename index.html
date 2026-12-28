@@ -24,15 +24,85 @@
     <meta property="og:url" content="https://fieldguide-co.vercel.app/" />
     <meta property="og:type" content="website" />
 
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..900&family=IBM+Plex+Mono:wght@400;500;600&family=Jost:wght@400..700&display=swap" />
+    <!-- The loading page (#boot below): drawn from this file alone, so there is always something on
+         screen. React replaces it when the app starts. If the app's files don't arrive, it says so,
+         offers another try, and keeps the emergency call button. -->
+    <style>
+      html, body { margin: 0; background: #F7F3E7; }
+      /* the phone's own fonts: asking for ours here would slow the app's download */
+      #boot { min-height: 100vh; color: #241E12; font: 400 16px/1.5 "Helvetica Neue", Arial, sans-serif; text-align: center; }
+      #boot-bar { box-sizing: border-box; min-height: calc(52px + env(safe-area-inset-top)); padding: calc(env(safe-area-inset-top) + 12px) 14px 12px; background: #1F3D2B; border-bottom: 3px double #241E12; color: #F7F3E7; text-align: left; font: 600 17px/1.5 "Futura", "Century Gothic", sans-serif; letter-spacing: 0.1em; text-transform: uppercase; }
+      #boot-bar span { color: #E0A93B; font-size: 15px; margin-right: 8px; }
+      #boot-wait { margin: 28vh 24px 0; opacity: 0; animation: boot-in 0.3s 1.2s forwards; }
+      @keyframes boot-in { to { opacity: 1; } }
+      #boot-help { max-width: 26em; margin: 12vh auto 0; padding: 0 20px 24px; }
+      #boot-help h2 { margin: 0 0 8px; font: 600 22px/1.25 "Futura", "Century Gothic", sans-serif; color: #1C3326; }
+      #boot-help p { margin: 0 0 16px; }
+      #boot-help button, #boot-help a { display: block; box-sizing: border-box; width: 100%; min-height: 52px; margin: 0 0 12px; padding: 13px; border: 2px solid #241E12; border-radius: 0; font: 600 16px/1.4 "Helvetica Neue", Arial, sans-serif; text-decoration: none; cursor: pointer; }
+      #boot-help button { background: #1C3326; color: #FCF8EE; }
+      #boot-help a { background: #A8321F; color: #FFFFFF; }
+      #boot-help button:disabled { opacity: 0.6; }
+    </style>
+    <script>
+      (function () {
+        var KEY = "fg-boot-retry", failed = false;
+        function boot() { return document.getElementById("boot"); }
+        function help(title, text) {
+          if (!boot()) return;
+          document.getElementById("boot-wait").hidden = true;
+          document.getElementById("boot-help").hidden = false;
+          document.getElementById("boot-title").textContent = title;
+          document.getElementById("boot-text").textContent = text;
+        }
+        function lost() { help("The app didn't finish downloading", "The connection dropped partway. Nothing you've saved is lost."); }
+        /* reload only once the site answers: reloading with no signal would swap this page for the browser's own error */
+        function again() {
+          var b = document.getElementById("boot-again");
+          if (b) b.disabled = true;
+          return fetch("/", { cache: "no-store" }).then(function (r) { if (!r.ok) throw 0; location.reload(); })
+            .catch(function () { if (b) b.disabled = false; help("Still no connection", "Try again when you have a signal. Nothing you've saved is lost."); });
+        }
+        window.fgBootAgain = again;
+        function fail() {
+          if (failed || !boot()) return;
+          failed = true;
+          /* one quiet second try, for a single dropped request; after that, say so */
+          var first = false;
+          try { first = !sessionStorage.getItem(KEY); sessionStorage.setItem(KEY, "1"); } catch (e) { /* storage off: just say so */ }
+          if (first) setTimeout(again, 600); else lost();
+        }
+        window.addEventListener("error", function (e) {
+          var t = e.target, src = (t && (t.src || t.href)) || e.filename || "";
+          if (String(src).indexOf(location.origin + "/assets/") !== 0) return;
+          if (t && t.tagName === "LINK" && t.rel === "stylesheet") {
+            var n = Number(t.getAttribute("data-try") || 0);
+            if (n < 3) setTimeout(function () { var c = t.cloneNode(); c.setAttribute("data-try", n + 1); t.replaceWith(c); }, 700 * (n + 1));
+          } else fail();
+        }, true);
+        window.addEventListener("online", function () { if (failed && boot()) again(); });
+        setTimeout(function () {
+          if (boot() && !failed) help("Still downloading", "Your signal may be weak. This page opens by itself when the app is ready.");
+        }, 10000);
+        window.addEventListener("load", function () { setTimeout(function () { if (!boot()) try { sessionStorage.removeItem(KEY); } catch (e) { /* storage off */ } }, 1500); });
+      })();
+    </script>
     <!-- HaveAnApp Pulse: anonymous, cookieless usage counts. -->
     <script defer src="https://haveanapp-pulse-collect.vercel.app/p.js" data-app="co-trails-atlas" data-returning="on"></script>
     <script>window.pulse=window.pulse||function(){(pulse.q=pulse.q||[]).push(arguments)}</script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="boot">
+        <div id="boot-bar"><span aria-hidden="true">▲</span>Field Guide</div>
+        <p id="boot-wait">Opening your field guide…</p>
+        <div id="boot-help" role="alert" hidden>
+          <h2 id="boot-title"></h2>
+          <p id="boot-text"></p>
+          <button id="boot-again" type="button" onclick="fgBootAgain()">Try again</button>
+          <a href="tel:911">In an emergency, call 911</a>
+        </div>
+      </div>
+    </div>
     <noscript>Field Guide needs JavaScript to draw the map.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>

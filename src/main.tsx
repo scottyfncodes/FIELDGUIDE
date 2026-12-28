@@ -1,7 +1,9 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import { preloadParts } from "./parts";
 import { AppBoundary } from "./components/ErrorBoundary";
+import "./fonts.css";
 import "./index.css";
 import "./scenery.css";
 
@@ -22,6 +24,9 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     </AppBoundary>
   </React.StrictMode>,
 );
+
+/* The first screen is up; fetch the rest while there's signal */
+setTimeout(preloadParts, 0);
 
 /* Offline shell for the Home Screen app (trailheads rarely have signal) */
 if (import.meta.env.PROD && "serviceWorker" in navigator) {

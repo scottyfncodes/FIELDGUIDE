@@ -23,7 +23,8 @@ function swPrecache(): Plugin {
     },
     writeBundle() {
       const swPath = join(outDir, "sw.js");
-      const list = files.filter((f) => !f.endsWith(".map") && f !== "/index.html").sort();
+      /* accented letters outside Western European (the -ext fonts) are saved when a name first needs them */
+      const list = files.filter((f) => !f.endsWith(".map") && !/-ext-[^/]+\.woff2$/.test(f) && f !== "/index.html").sort();
       const hash = createHash("sha256");
       for (const f of [...list, "/index.html"]) hash.update(f).update(readFileSync(join(outDir, f)));
       const sw = readFileSync(swPath, "utf8")
@@ -35,9 +36,28 @@ function swPrecache(): Plugin {
   };
 }
 
+/* Moves the app's own stylesheet and script to the end of the page. A
+   stylesheet in the head keeps the browser from drawing anything until it
+   arrives; at the end, the loading page in index.html shows right away. */
+function paintFirst(): Plugin {
+  return {
+    name: "paint-first",
+    apply: "build",
+    transformIndexHtml: {
+      order: "post",
+      handler(html) {
+        const tags: string[] = [];
+        const head = html.replace(/[ \t]*<(?:link rel="stylesheet"[^>]*href="\/assets\/[^>]*>|script type="module"[^>]*src="\/assets\/[^>]*><\/script>)\n?/g, (t) => { tags.push(t.trim()); return ""; });
+        if (tags.length !== 2) throw new Error(`paint-first: expected one stylesheet and one script, found ${tags.length}`);
+        tags.sort((a) => (a.startsWith("<link") ? -1 : 1));
+        return head.replace("</body>", `  ${tags.join("\n    ")}\n  </body>`);
+      },
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), swPrecache()],
-  build: { chunkSizeWarningLimit: 900 },
+  plugins: [react(), paintFirst(), swPrecache()],
   test: {
     environment: "jsdom",
     globals: true,

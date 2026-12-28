@@ -75,8 +75,9 @@ test.describe("offline", () => {
 test("live checks say they need a connection when offline, and never call that an all-clear", async ({ page, context }) => {
   await stubNetwork(page, []);
   await page.goto("/#trail=greenmtn");
-  await context.setOffline(true);
   const ready = page.getByRole("region", { name: "Be ready" });
+  await ready.waitFor();
+  await context.setOffline(true);
   await ready.getByRole("button", { name: "Check now" }).click();
   await expect(ready.getByText(/you're offline\. live checks need a connection/i).first()).toBeVisible();
   await expect(ready.getByText(/no active alerts/i)).toHaveCount(0);
