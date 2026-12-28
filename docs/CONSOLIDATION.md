@@ -147,7 +147,7 @@ viewports in Chromium.
 | --- | --- | --- |
 | Open-Meteo | trailhead forecast (unchanged) | free, no key, non-commercial terms |
 | iNaturalist API v1 | taxon photo + summary, Colorado month histogram, nearby species | no key; asks for well under 60 req/min. Cached on device (taxon 30 d, nearby 7 d) and fetched only when a page opens. Photos are CC licensed and always shown with their credit; uncredited thumbnails are not shown. |
-| Google Fonts | Archivo, IBM Plex Mono | unchanged |
+| Google Fonts | Archivo, IBM Plex Mono, Jost | no longer contacted: the fonts ship with the app (`src/fonts.css`, licences in `public/licenses`) |
 | HaveAnApp Pulse | anonymous usage counts | unchanged |
 
 No environment variables, keys or secrets are required.

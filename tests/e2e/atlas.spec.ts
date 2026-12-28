@@ -52,6 +52,7 @@ test("touch targets are finger-sized", async ({ page }) => {
   await page.goto(COLLECTION);
   const sel = [".zbtn", ".region-chip", ".fchip", ".row-check", ".row-main", ".search", ".wx-btn"];
   for (const s of sel) {
+    await page.locator(s).first().waitFor();
     const boxes = await page.locator(s).evaluateAll((els) => els.slice(0, 6).map((e) => e.getBoundingClientRect()).map((r) => [r.width, r.height]));
     expect(boxes.length, s).toBeGreaterThan(0);
     for (const [w, h] of boxes) {

@@ -1,7 +1,8 @@
 import { Component, useEffect, useState } from "react";
 import type { ErrorInfo, ReactNode } from "react";
 import { useRoute } from "../lib/router";
-import { Safety } from "../screens/Safety";
+import { MissingPart } from "../lib/part";
+import { Safety } from "../parts";
 
 /* ---------- WHEN A SCREEN BREAKS ----------
    A render error used to leave a blank page. Three layers now catch it:
@@ -27,6 +28,7 @@ export class ErrorBoundary extends Component<BoundaryProps, { error: Error | nul
   }
 
   componentDidCatch(error: unknown, info: ErrorInfo) {
+    if (error instanceof MissingPart) return; // a dropped download, already on screen with a retry
     console.error("Field Guide: a screen failed to render", error, info.componentStack);
   }
 
@@ -43,7 +45,8 @@ export class ErrorBoundary extends Component<BoundaryProps, { error: Error | nul
 
 const reload = () => window.location.reload();
 
-/** The card every fallback shows: what happened, the call button, a way back. */
+/** The card every fallback shows: what happened, the call button, a way back.
+    A part whose download failed gets its own words, and tries again by itself when the connection returns. */
 export function CrashCard({ what, error, onRetry, onSafety, onClose }: {
   what: "screen" | "sheet" | "app" | "safety";
   error: Error;
@@ -52,13 +55,19 @@ export function CrashCard({ what, error, onRetry, onSafety, onClose }: {
   onSafety?: () => void;
   onClose?: () => void;
 }) {
-  const title = what === "app" ? "Field Guide hit a problem" : what === "safety" ? "The Safety guide couldn't be drawn" : what === "sheet" ? "This page couldn't be drawn" : "This screen couldn't be drawn";
+  const missing = error instanceof MissingPart;
+  useEffect(() => {
+    if (!missing || !onRetry) return;
+    window.addEventListener("online", onRetry);
+    return () => window.removeEventListener("online", onRetry);
+  }, [missing, onRetry]);
+  const title = missing ? (what === "safety" ? "The Safety guide hasn't downloaded yet" : what === "sheet" ? "This page hasn't downloaded yet" : "This screen hasn't downloaded yet") : what === "app" ? "Field Guide hit a problem" : what === "safety" ? "The Safety guide couldn't be drawn" : what === "sheet" ? "This page couldn't be drawn" : "This screen couldn't be drawn";
   return (
     <div className="screen crash" role="alert">
       {onClose && <button type="button" className="sa-back" onClick={onClose}><span aria-hidden="true">←</span> Back</button>}
-      <p className="screen-eyebrow">Something went wrong</p>
+      <p className="screen-eyebrow">{missing ? "Lost the connection" : "Something went wrong"}</p>
       <h2 className="screen-title">{title}</h2>
-      <p className="crash-lede">{what === "app" ? "An error stopped the app." : "An error stopped this part of the app."} Nothing you saved has been deleted. Try again, or reload the app.</p>
+      <p className="crash-lede">{missing ? "The signal dropped before it finished. Nothing you saved has been deleted. Try again when you have a connection." : <>{what === "app" ? "An error stopped the app." : "An error stopped this part of the app."} Nothing you saved has been deleted. Try again, or reload the app.</>}</p>
 
       <section className="sos-plate" aria-label="In an emergency">
         <p className="sos-plate-hd">In an emergency</p>

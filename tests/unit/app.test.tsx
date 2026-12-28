@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../../src/App";
+import { preloadParts } from "../../src/parts";
 import { TRAILS } from "../../src/data/trails";
 import { LOG_KEY, START_KEY, WX_KEY } from "../../src/lib/storage";
 import { todayKey } from "../../src/lib/weather";
@@ -9,6 +10,8 @@ import { _clearDiscovery } from "../../src/lib/discover";
 import { _resetThrottle } from "../../src/lib/geocode";
 import { sourceResponse } from "../fixtures/sources";
 import { getAtlas, reloadAtlas } from "../../src/lib/atlas";
+
+beforeAll(preloadParts); // every tab and sheet is ready, as it is moments after the app opens
 
 /* These tests drive the whole app through 10-30 real interactions each in
    jsdom. On a busy 2-4 CPU machine a full journey can need more than the

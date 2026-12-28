@@ -4,10 +4,13 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../../src/App";
+import { preloadParts } from "../../src/parts";
 import { ARTICLES, QUICK_REF, TRIAGE } from "../../src/data/safety/sos";
 import type { TriageNode } from "../../src/data/safety/types";
 import { SAFETY_SAVED_KEY, SITUATIONS, contextLinks, loadSaved, searchSafety, toggleSavedRef, triageNode } from "../../src/lib/safety";
 import { STALE_MS, ageText, checkHazard, isStale, parseAlerts, parseFacilities, parseQuakes } from "../../src/lib/hazards";
+
+beforeAll(preloadParts); // every tab and sheet is ready, as it is moments after the app opens
 
 /* Safety & Survival: the ported SOS content, its search, and the live checks.
    UI tests open the Safety tab straight from the hash and scope queries to it. */

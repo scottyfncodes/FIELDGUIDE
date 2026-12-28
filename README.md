@@ -68,6 +68,17 @@ npm run dev          # http://localhost:5173
 | `npm run check` | All of the above |
 | `npm run icons` | Re-render every app icon from `design/icon.svg` |
 
+## Loading and weak signals
+
+- `index.html` draws a loading page by itself, so there is something on screen before any script,
+  stylesheet or font arrives. If the app's files don't come, it retries once, then says so with a
+  "Try again" and the call button.
+- The first download is the shell and Explore. Tabs, sheets and maps are **parts** (`src/parts.tsx`)
+  fetched right after, Safety first. A part that fails shows a retry where it belongs.
+- `public/sw.js` saves the whole build. After a deploy it shows the new version only once its files
+  are here; until then the saved one opens. `tests/e2e/loading.spec.ts` drops and stalls requests
+  to hold all of this in place.
+
 ## Layout
 
 ```

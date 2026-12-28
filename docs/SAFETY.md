@@ -102,8 +102,14 @@ it in both places; `tests/unit/fixtures/sos-excerpts.txt` spot-checks key safety
   all of them, so after one visit the whole app, Safety included, starts with no network, even on a
   screen never opened before.
 - If any file fails to download, the install fails and the old worker keeps serving the old,
-  complete version. Old caches are removed only after the new one is complete.
-- Pages are network-first with a 4-second timeout, then the saved copy.
+  complete version; the next try picks up where it stopped. The version before the current one is
+  kept for pages still open on it.
+- Pages are network-first with a 4-second timeout, then the saved copy. A newly deployed page is
+  shown only once its script and stylesheet are here as well, and never overwrites the saved page.
+  (It used to, which left a phone with a page whose files it didn't have: blank on every launch
+  without signal until the update finished.)
+- Safety is the first part fetched after the opening screen (`src/parts.tsx`). If it hasn't arrived
+  when the signal goes, its place shows a retry and the call button.
 - Live data is never cached by the worker; the app keeps its own dated copies.
 - The Safety page says whether it is saved for offline use, or offline right now.
 
