@@ -65,7 +65,7 @@ test.describe("offline", () => {
     await page.getByRole("button", { name: /use my location/i }).isVisible();
     /* the rest of the app is still there */
     await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Explore" }).click();
-    await expect(page.getByRole("searchbox", { name: /search the atlas classics/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: /use my location/i })).toBeVisible();
     await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Journal" }).click();
     await expect(page.locator(".screen.atlas")).toBeVisible();
     await context.setOffline(false);

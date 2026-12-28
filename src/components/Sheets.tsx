@@ -9,7 +9,7 @@ import {
 } from "../lib/atlas";
 import { deletePhoto } from "../lib/photos";
 import { placeByRef } from "../lib/places";
-import { fetchMonths, LICENSE_TEXT, taxonUrl } from "../lib/inat";
+import { LICENSE_TEXT, taxonUrl } from "../lib/inat";
 import { STATUS_META, deriveCondition } from "../lib/foliage/foliage";
 import { currentMonth } from "../lib/season";
 import { STRENGTH_TEXT } from "../lib/identify";
@@ -17,7 +17,10 @@ import { leafReports } from "./PlaceDetail";
 import { ObsRow, useActions } from "./PlaceSections";
 import { SpeciesArt, Tag, fmtDate, fmtDuration, usePhotoUrl, useTaxon } from "./atlasBits";
 import { LeafGlyph } from "./Glyphs";
-import { searchWildTaxa, fetchWildTaxon } from "../lib/wildlife";
+import { fetchWildMonths, fetchWildTaxon, searchWildTaxa } from "../lib/wildlife";
+import { fetchHome } from "../lib/region";
+import { placesWithin } from "../lib/guideArea";
+import type { Origin } from "../lib/discover";
 import type { WildSpecies } from "../lib/wildlife";
 import type { Observation } from "../lib/atlas";
 import { WildArt } from "./Wildlife";
@@ -42,7 +45,7 @@ function SheetFrame({ label, onClose, children, actions }: { label: string; onCl
 }
 
 /* ================= SPECIES PAGE ================= */
-export function SpeciesPage({ s, onClose }: { s: Species; onClose: () => void }) {
+export function SpeciesPage({ s, near, onClose }: { s: Species; near: Origin | null; onClose: () => void }) {
   const act = useActions();
   const d = useAtlas();
   const taxon = useTaxon(s.inat);
@@ -90,10 +93,10 @@ export function SpeciesPage({ s, onClose }: { s: Species; onClose: () => void })
         </div>
         <MonthStrip s={s} month={month} />
         {lookNow.length > 0 && <p className="match-ok">{lookNow.map((l) => l.what).join(" and ")} now.</p>}
-        <MonthRecords s={s} month={month} />
+        <MonthRecords s={s} month={month} near={near} />
       </section>
 
-      {s.id === "quaking-aspen" && <AspenSpots />}
+      {s.id === "quaking-aspen" && near && <AspenSpots near={near} />}
 
       {!!s.facts.length && (
         <section className="det-sec">
@@ -158,26 +161,28 @@ function MonthStrip({ s, month }: { s: Species; month: number }) {
   );
 }
 
-/* Colorado records by month from iNaturalist: a single-series bar chart (one
+/* Records by month around the search point, from iNaturalist: a single-series bar chart (one
    hue, thin bars rounded at the top, readout on hover or tap, text fallback). */
-function MonthRecords({ s, month }: { s: Species; month: number }) {
+function MonthRecords({ s, month, near }: { s: Species; month: number; near: Origin | null }) {
   const [rows, setRows] = useState<number[] | null | "loading">("loading");
   const [hover, setHover] = useState<number | null>(null);
   useEffect(() => {
     let live = true;
     setRows("loading");
-    fetchMonths(s.inat).then((r) => { if (live) setRows(r); });
+    fetchWildMonths(s.inat, near).then((r) => { if (live) setRows(r?.months ?? null); });
     return () => { live = false; };
-  }, [s.inat]);
-  if (rows === "loading") return <p className="quiet small">Loading Colorado records…</p>;
-  if (!rows) return <p className="quiet small">Couldn't load Colorado records from iNaturalist.</p>;
+  }, [s.inat, near?.lat, near?.lon]);
+  const where = near ? `within 50 km of ${near.label}` : "in the United States";
+  if (rows === "loading") return <p className="quiet small">Loading records {where}…</p>;
+  if (!rows) return <p className="quiet small">Couldn't load records from iNaturalist.</p>;
   const max = Math.max(1, ...rows);
   const total = rows.reduce((a, b) => a + b, 0);
+  if (!total) return <p className="quiet small">No research-grade iNaturalist records {where}. <Tag p="inat" /></p>;
   const shown = hover ?? month - 1;
   return (
     <figure className="mrec">
       <figcaption>
-        <span>Colorado records by month <Tag p="inat" /></span>
+        <span>Records by month <Tag p="inat" /></span>
         <span className="mrec-read" aria-live="polite"><b>{MONTH_LONG[shown]}</b> {rows[shown].toLocaleString()} records</span>
       </figcaption>
       <div className="mrec-bars" onMouseLeave={() => setHover(null)}>
@@ -190,23 +195,25 @@ function MonthRecords({ s, month }: { s: Species; month: number }) {
           </button>
         ))}
       </div>
-      <p className="quiet small">{total.toLocaleString()} research-grade observations. More records partly means more people out looking, so read it as when it's noticed, not how much of it there is.</p>
+      <p className="quiet small">{total.toLocaleString()} research-grade observations {where}. More records partly means more people out looking, so read it as when it's noticed, not how much of it there is.</p>
     </figure>
   );
 }
 
 /* Leaf Hunter's spots are aspen country: show where the color stands now. */
-function AspenSpots() {
+function AspenSpots({ near }: { near: Origin }) {
   const act = useActions();
   const d = useAtlas();
   const now = useMemo(() => new Date(), []);
   const reports = leafReports(d);
-  const spots = COLORADO_LOCATIONS.map((l) => ({ l, c: deriveCondition(l, reports, now) }))
+  const here = new Set(placesWithin("color", near).map((x) => x.p.id));
+  const spots = COLORADO_LOCATIONS.filter((l) => here.has(l.id)).map((l) => ({ l, c: deriveCondition(l, reports, now) }))
     .sort((a, b) => b.c.colorPercent - a.c.colorPercent).slice(0, 5);
+  if (!spots.length) return null;
   return (
     <section className="det-sec">
       <h3>Fall color spots <Tag p="estimate" /></h3>
-      <p className="quiet small">The atlas's fall-color spots are mostly aspen groves. Best estimated color right now, from Leaf Hunter's timing model and your leaf checks:</p>
+      <p className="quiet small">Mostly aspen groves, within a day trip of {near.label}. Best estimated color right now, from Leaf Hunter's timing model and your leaf checks:</p>
       <ul className="rows">
         {spots.map(({ l, c }) => (
           <li key={l.id} className="row">
@@ -233,9 +240,9 @@ export function GuideIndex({ onClose }: { onClose: () => void }) {
   return (
     <SheetFrame label="Plant guide" onClose={onClose}>
       <header className="sp-head">
-        <div className="det-eyebrow">FIELD GUIDE · {SPECIES.length} COLORADO PLANTS</div>
+        <div className="det-eyebrow">PLANT KEY · {SPECIES.length} COLORADO SPECIES</div>
         <h2 className="det-name">Plant Guide</h2>
-        <p className="quiet">Common trees, shrubs and wildflowers along the trails in this atlas. You've found {found.size} of them.</p>
+        <p className="quiet">Common trees, shrubs and wildflowers of Colorado, written up by hand. Anywhere else, Nature ID compares your plant with what's been recorded around you. You've found {found.size} of them.</p>
       </header>
       <div className="search">
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search names" aria-label="Search the plant guide" />
@@ -305,7 +312,7 @@ export function ObservationSheet({ id, onClose }: { id: string; onClose: () => v
 
       {o.kind === "find" && !s && !o.taxon && (
         <section className="det-sec">
-          <h3>{o.candidates.length ? "Name it" : "Or name it as a plant"}</h3>
+          <h3>{o.candidates.length ? "From the plant key" : "Or pick from the plant key"}</h3>
           {o.candidates.length ? <>
             <p className="quiet small"><Tag p="suggestion" /> The key's suggestions when you saved it:</p>
             <ul className="similar">
@@ -360,7 +367,7 @@ export function ObservationSheet({ id, onClose }: { id: string; onClose: () => v
   );
 }
 
-/* Name an unidentified sighting as an animal: search iNaturalist, pick by taxon id. */
+/* Name an unidentified sighting: search iNaturalist, pick by taxon id. */
 function WildNameIt({ o }: { o: Observation }) {
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<WildSpecies[] | null>(null);
@@ -373,8 +380,11 @@ function WildNameIt({ o }: { o: Observation }) {
     setBusy(false);
   };
   const name = async (h: WildSpecies) => {
-    const full = await fetchWildTaxon(h.taxonId);
+    const at = o.coords ?? placeByRef(o.placeRef) ?? null; // whose list of at-risk species applies
+    const full = await fetchWildTaxon(h.taxonId, at && await fetchHome(at.lat, at.lon));
     const sensitive = full ? full.sensitive : true;
+    const guide = SPECIES.find((x) => x.inat === h.taxonId); // the hand-written guide has this one
+    if (guide) { updateObservation(o.id, { speciesId: guide.id, idMethod: "search" }); return; }
     updateObservation(o.id, {
       taxon: { id: h.taxonId, name: h.name, common: h.common, iconic: h.iconic, sensitive }, idMethod: "search",
       ...(sensitive ? { coords: null } : {}),
@@ -382,16 +392,16 @@ function WildNameIt({ o }: { o: Observation }) {
   };
   return (
     <section className="det-sec">
-      <h3>Name it as an animal</h3>
+      <h3>Name it</h3>
       <form className="lp-form" onSubmit={search} role="search">
-        <label htmlFor="obs-wild-q" className="sr-only">Search birds, insects and other animals</label>
-        <div className="search"><input id="obs-wild-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search birds, insects, mammals…" /></div>
+        <label htmlFor="obs-wild-q" className="sr-only">Search plants, birds, insects and other animals</label>
+        <div className="search"><input id="obs-wild-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search plants, birds, insects…" /></div>
         <button type="submit" className="pa-btn" disabled={busy}>{busy ? "Looking…" : "Search"}</button>
       </form>
       {hits && (hits.length ? (
         <ul className="picker-list">
           {hits.map((h) => (
-            <li key={h.taxonId}><button type="button" onClick={() => name(h)}><WildArt photo={h.photo} className="gh-art" /><span><b>{h.common ?? h.name}</b><i>{h.name}</i></span></button></li>
+            <li key={h.taxonId}><button type="button" onClick={() => name(h)}><WildArt plant={h.iconic === "Plantae"} photo={h.photo} className="gh-art" /><span><b>{h.common ?? h.name}</b><i>{h.name}</i></span></button></li>
           ))}
         </ul>
       ) : <p className="quiet">Nothing by that name on iNaturalist.</p>)}
@@ -409,7 +419,7 @@ export function OutingSheet({ id, onClose }: { id: string; onClose: () => void }
   if (!o) return <SheetFrame label="Outing" onClose={onClose}><p className="quiet pad">This outing was deleted.</p></SheetFrame>;
   const place = placeByRef(o.placeRef);
   const obs = observationsOn(d, o.id);
-  const species = [...new Set(obs.map((x) => x.speciesId).filter(Boolean))];
+  const species = [...new Set(obs.map((x) => x.speciesId ?? x.taxon?.id).filter(Boolean))];
   const live = activeOuting(d)?.id === o.id;
   return (
     <SheetFrame label="Outing" onClose={onClose}>

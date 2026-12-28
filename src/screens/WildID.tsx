@@ -13,13 +13,15 @@ import {
 import type { IdentifyOutcome, Likelihood, VisionCandidate, VisionStatus, WildGroup } from "../lib/vision";
 import { fetchNearbyWildlife, fetchWildTaxon, resolveTaxon, searchWildTaxa } from "../lib/wildlife";
 import type { WildSpecies, WildTaxon } from "../lib/wildlife";
+import { fetchHome } from "../lib/region";
+import { SPECIES } from "../data/species";
 import { LICENSE_TEXT } from "../lib/inat";
 import { CameraMark } from "../components/Glyphs";
 import { Tag } from "../components/atlasBits";
 import { WildArt, groupTabLabel, useWildNearby } from "../components/Wildlife";
 import { useActions } from "../components/PlaceSections";
 
-/* ---------- NATURE ID: WILDLIFE ----------
+/* ---------- NATURE ID: WILDLIFE, AND PLANTS ANYWHERE ----------
    Three separate things, kept separate on screen:
      1. Photo recognition (when the site has it switched on): a model's
         suggestions from the picture alone, labelled as suggestions, capped by
@@ -29,6 +31,9 @@ import { useActions } from "../components/PlaceSections";
         Context for ranking and comparing, never proof.
    Without photo recognition the comparison view is the way to a name: the
    person matches their photo against species actually recorded nearby. */
+
+/* a plant the hand-written guide already covers is saved as that entry, matched by taxon id */
+const GUIDE_BY_TAXON = new Map(SPECIES.map((s) => [s.inat, s.id]));
 
 interface Shot { blob: Blob; thumb: string }
 type Step = "photo" | "results" | "compare" | "save";
@@ -115,7 +120,7 @@ export function WildID({ group, at, near, onBack, onDone }: Props) {
   /* sensitivity comes from iNaturalist's taxon record; if it can't be checked, location isn't kept */
   const pick = async (t: { id: number; name: string; common: string | null; iconic: string | null; photo: WildSpecies["photo"] }, how: Choice["how"], likelihood?: Likelihood) => {
     /* always the full record: search results carry no conservation statuses */
-    const full = await fetchWildTaxon(t.id);
+    const full = await fetchWildTaxon(t.id, where && await fetchHome(where.lat, where.lon));
     const unknown = !full;
     const sensitive = full ? full.sensitive : true;
     setChoice({ taxon: { id: t.id, name: t.name, common: t.common, iconic: t.iconic, sensitive }, photo: t.photo, how, likelihood, sensitivityUnknown: unknown });
@@ -167,7 +172,7 @@ export function WildID({ group, at, near, onBack, onDone }: Props) {
             ) : (
               <p>Checking whether photo recognition is available…</p>
             )}
-            <p className="quiet small">Tips: fill the frame, keep it sharp, and get the {group === "bird" ? "head, bill and wing" : group === "insect" ? "top of the wings or the whole body from above" : "face and the whole body side-on"} if you can.</p>
+            <p className="quiet small">Tips: fill the frame, keep it sharp, and get the {group === "plant" ? "leaf, the flower or fruit, and the bark or stem" : group === "bird" ? "head, bill and wing" : group === "insect" ? "top of the wings or the whole body from above" : "face and the whole body side-on"} if you can.</p>
           </div>
         </section>
       )}
@@ -222,7 +227,7 @@ export function WildID({ group, at, near, onBack, onDone }: Props) {
       )}
 
       {step === "save" && (
-        <WildSave choice={choice} shot={shot} defaultPlace={placeRef ?? null} outingName={out ? place?.name ?? "your outing" : null}
+        <WildSave group={group} choice={choice} shot={shot} defaultPlace={placeRef ?? null} outingName={out ? place?.name ?? "your outing" : null}
           onBack={() => setStep(answer ? "results" : "compare")}
           onSaved={(id) => { act.toast(choice ? `${choice.taxon.common ?? choice.taxon.name} added to your journal` : "Saved. You can name it later."); onDone(id); }} />
       )}
@@ -236,7 +241,7 @@ function Candidate({ r, records, hasNearby, whereLabel, onPick }: { r: Resolved;
   return (
     <li className={"match match-" + (r.likelihood === "likely" ? "strong" : r.likelihood === "possible" ? "possible" : "weak")}>
       <div className="match-top">
-        <WildArt photo={r.taxon?.photo ?? null} className="match-art" />
+        <WildArt plant={r.taxon?.iconic === "Plantae"} photo={r.taxon?.photo ?? null} className="match-art" />
         <div className="match-names">
           <span className={"strength strength-" + (r.likelihood === "likely" ? "strong" : r.likelihood === "possible" ? "possible" : "weak")}>{LIKELIHOOD_TEXT[r.likelihood]}</span>
           <b className="match-name">{name}</b>
@@ -299,7 +304,7 @@ function Compare({ group, shot, where, nearby, onLocate, onPick, onUnsure, err }
       {xs.map((s) => (
         <li key={s.taxonId}>
           <button type="button" className={"wild-tile" + (focus?.taxonId === s.taxonId ? " on" : "")} onClick={() => setFocus({ ...s, how })} aria-pressed={focus?.taxonId === s.taxonId}>
-            <WildArt photo={s.photo} className="wt-art" />
+            <WildArt plant={group === "plant"} photo={s.photo} className="wt-art" />
             <b>{s.common ?? s.name}</b>
             <small>{how === "compare" ? `${s.count} sighting${s.count === 1 ? "" : "s"}` : s.name}</small>
           </button>
@@ -365,7 +370,8 @@ function Compare({ group, shot, where, nearby, onLocate, onPick, onUnsure, err }
 
 type LocChoice = "none" | "approx" | "exact";
 
-function WildSave({ choice, shot, defaultPlace, outingName, onBack, onSaved }: {
+function WildSave({ group, choice, shot, defaultPlace, outingName, onBack, onSaved }: {
+  group: WildGroup;
   choice: Choice | null; shot: Shot | null; defaultPlace: PlaceRef | null; outingName: string | null;
   onBack: () => void; onSaved: (id: string) => void;
 }) {
@@ -377,6 +383,7 @@ function WildSave({ choice, shot, defaultPlace, outingName, onBack, onSaved }: {
   const [saving, setSaving] = useState(false);
   const [persist, setPersist] = useState(true);
   const sensitive = !!choice?.taxon.sensitive;
+  const guideId = (choice && GUIDE_BY_TAXON.get(choice.taxon.id)) ?? null;
   useEffect(() => { photosPersist().then(setPersist); }, []);
 
   const wantLoc = async (c: LocChoice) => {
@@ -400,8 +407,8 @@ function WildSave({ choice, shot, defaultPlace, outingName, onBack, onSaved }: {
         : loc === "approx" ? { lat: Math.round(coords.lat * 100) / 100, lon: Math.round(coords.lon * 100) / 100, acc: Math.max(coords.acc, 1000), approx: true }
         : coords;
       const o = addObservation({
-        kind: "find", speciesId: null, candidates: [], idMethod: choice ? choice.how : "none",
-        taxon: choice?.taxon ?? null, ...(choice?.likelihood ? { photoLikelihood: choice.likelihood } : {}),
+        kind: "find", speciesId: guideId, candidates: [], idMethod: choice ? choice.how : "none",
+        taxon: guideId ? null : choice?.taxon ?? null, ...(choice?.likelihood ? { photoLikelihood: choice.likelihood } : {}),
         placeRef: placeRef || null, note: note.trim(), photoId, thumb: shot?.thumb ?? null, coords: kept,
       });
       onSaved(o.id);
@@ -418,7 +425,7 @@ function WildSave({ choice, shot, defaultPlace, outingName, onBack, onSaved }: {
   return (
     <section className="id-save" aria-label="Save your sighting">
       <div className="save-what">
-        <WildArt photo={choice?.photo ?? null} thumb={shot?.thumb} className="match-art" />
+        <WildArt plant={group === "plant"} photo={choice?.photo ?? null} thumb={shot?.thumb} className="match-art" />
         <div>
           <b className="match-name">{choice ? choice.taxon.common ?? choice.taxon.name : "Unidentified sighting"}</b>
           {choice ? <i className="match-sci">{choice.taxon.name}</i> : <span className="quiet small">Save it now and name it later.</span>}
@@ -453,7 +460,7 @@ function WildSave({ choice, shot, defaultPlace, outingName, onBack, onSaved }: {
       </fieldset>
 
       <label className="notes-lbl" htmlFor="wild-note">Field note</label>
-      <textarea id="wild-note" className="notes" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="What it was doing, the habitat, the call…" />
+      <textarea id="wild-note" className="notes" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder={group === "plant" ? "Where it was growing, what caught your eye…" : "What it was doing, the habitat, the call…"} />
       {shot && !persist && <p className="notice">This browser can't keep full-size photos, so only a small copy is saved with the find.</p>}
       <div className="id-actions">
         <button type="button" className="pa-btn" onClick={onBack}>Back</button>

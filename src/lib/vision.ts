@@ -8,26 +8,29 @@
    near the person, and it can only reorder candidates the model already
    rated equally. Being common nearby never makes a species "the answer". */
 
-export type WildGroup = "bird" | "insect" | "animal";
+export type WildGroup = "bird" | "insect" | "animal" | "plant";
+/** the wildlife tabs; plants have their own lists and, near Colorado, their own key */
 export const WILD_GROUPS: { key: WildGroup; label: string; hint: string; iconic: string[] }[] = [
   { key: "bird", label: "Bird", hint: "Songbirds, raptors, waterfowl", iconic: ["Aves"] },
   { key: "insect", label: "Insect or spider", hint: "Butterflies, moths, beetles, bees, spiders", iconic: ["Insecta", "Arachnida"] },
   { key: "animal", label: "Mammal or other animal", hint: "Mammals, reptiles, amphibians", iconic: ["Mammalia", "Reptilia", "Amphibia"] },
 ];
-export const groupMeta = (g: WildGroup) => WILD_GROUPS.find((x) => x.key === g)!;
+export const PLANT_GROUP: (typeof WILD_GROUPS)[number] = { key: "plant", label: "Plant", hint: "Trees, shrubs and wildflowers", iconic: ["Plantae"] };
+export const isGroup = (g: unknown): g is WildGroup => g === "plant" || WILD_GROUPS.some((x) => x.key === g);
+export const groupMeta = (g: WildGroup) => WILD_GROUPS.find((x) => x.key === g) ?? PLANT_GROUP;
 
 export const PHOTO_ISSUES = ["blurry", "distant", "dark", "overexposed", "obscured", "partial", "multiple_subjects", "no_animal", "captive_or_artwork"] as const;
 export type PhotoIssue = (typeof PHOTO_ISSUES)[number];
 export const ISSUE_TEXT: Record<PhotoIssue, string> = {
   blurry: "The photo is blurry",
-  distant: "The animal is small or far away in the frame",
+  distant: "The subject is small or far away in the frame",
   dark: "The photo is too dark",
   overexposed: "The photo is washed out",
   obscured: "Leaves, glass or something else is in the way",
-  partial: "Only part of the animal shows",
-  multiple_subjects: "More than one animal is in the frame",
-  no_animal: "No animal is clearly visible",
-  captive_or_artwork: "It may be a captive animal, a picture or a model",
+  partial: "Only part of it shows",
+  multiple_subjects: "More than one species may be in the frame",
+  no_animal: "Nothing to identify is clearly visible",
+  captive_or_artwork: "It may be captive, planted, a picture or a model",
 };
 
 export type Likelihood = "likely" | "possible" | "unlikely";
@@ -96,9 +99,10 @@ export function visionPrompt(group: WildGroup, month: number): string {
     "- visible_features: the specific marks you can actually see in this photo (2 to 4 short phrases). Do not list marks that are not visible.",
     "- check_next: one short sentence naming what to look for or photograph to confirm it or tell it from its look-alikes.",
     "- photo.usable is false when the image can't support a species-level suggestion. List every quality issue that applies.",
-    "- If no animal is visible, return no candidates and the issue 'no_animal'.",
+    `- If no ${group === "plant" ? "plant" : "animal"} is visible, return no candidates and the issue 'no_animal'.`,
+    ...(group === "plant" ? ["- Never say a plant, berry or mushroom is safe to eat or touch."] : []),
     "- better_photo_tips: up to 3 short, concrete tips for a better identification photo of this subject. Empty if the photo is good.",
-    "- safety_note: one short sentence only if the likely candidates are venomous, dangerous to approach, or protected from disturbance; otherwise null.",
+    "- safety_note: one short sentence only if the likely candidates are venomous, poisonous, irritating to touch, dangerous to approach, or protected from disturbance; otherwise null.",
     "Write plainly. Don't use em dashes.",
   ].join("\n");
 }
@@ -148,7 +152,7 @@ export const LIKELIHOOD_TEXT: Record<Likelihood, string> = {
 
 /** Overall headline for the result screen. */
 export function verdictLine(a: VisionAnswer): string {
-  if (!a.candidates.length) return a.photo.issues.includes("no_animal") ? "No animal stood out in this photo." : "No suggestion from this photo.";
+  if (!a.candidates.length) return a.photo.issues.includes("no_animal") ? "Nothing stood out in this photo." : "No suggestion from this photo.";
   const top = effectiveLikelihood(a.candidates[0], a);
   if (top === "likely") return "Probably this, judging from the photo. Check the marks before you settle on it.";
   if (!a.photo.usable) return "The photo can't settle it. These are guesses worth checking.";

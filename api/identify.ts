@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { MAX_IMAGE_BASE64, VISION_SCHEMA, WILD_GROUPS, parseVision, visionPrompt } from "../src/lib/vision.js";
+import { MAX_IMAGE_BASE64, VISION_SCHEMA, isGroup, parseVision, visionPrompt } from "../src/lib/vision.js";
 import type { IdentifyRequest } from "../src/lib/vision.js";
 
 /* ---------- /api/identify (Vercel Function) ----------
@@ -72,7 +72,7 @@ export async function POST(req: Request) {
   if (image.length < 100 || image.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(image)) return json(400, { error: "bad_image" });
   if (typeof mediaType !== "string" || !SIGNATURE[mediaType]) return json(400, { error: "bad_type" });
   if (!SIGNATURE[mediaType](image)) return json(400, { error: "not_an_image" });
-  if (!WILD_GROUPS.some((g) => g.key === group)) return json(400, { error: "bad_group" });
+  if (!isGroup(group)) return json(400, { error: "bad_group" });
   const m = Number.isInteger(month) && month >= 1 && month <= 12 ? month : new Date().getMonth() + 1;
 
   const client = new Anthropic();
@@ -83,7 +83,7 @@ export async function POST(req: Request) {
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
       output_config: { effort: "medium", format: { type: "json_schema", schema: VISION_SCHEMA as unknown as Record<string, unknown> } },
-      system: "You help hikers identify wildlife from their own photos for a field-guide app. You are careful and honest about uncertainty: a wrong confident answer is worse than a hedged one.",
+      system: "You help hikers identify plants and wildlife from their own photos for a field-guide app. You are careful and honest about uncertainty: a wrong confident answer is worse than a hedged one.",
       messages: [{
         role: "user",
         content: [

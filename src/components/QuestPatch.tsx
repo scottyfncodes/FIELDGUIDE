@@ -6,6 +6,13 @@ const LEAF = "M0,-19C10,-11 12,3 0,15C-12,3 -10,-11 0,-19Z";
 const PINE = "M0,-20L9,-6H5L13,6H7L15,16H-15L-7,6H-13L-5,-6H-9Z";
 
 const EMBLEM: Record<string, JSX.Element> = {
+  "wild-trio": (<>
+    <g transform="translate(-15 -8) rotate(-24)"><path d="M0,-17C8,-10 9,4 2,14H-2C-9,4 -8,-10 0,-17Z" className="e1" /><path d="M0,-11V22M0,-2L5,-7M0,4L6,-1M0,-2L-5,-7M0,4L-6,-1" className="el" /></g>
+    <g transform="translate(17 -9)"><path d="M-10,-6L-5,-3M-11,2H-6M-9,10L-5,7M10,-6L5,-3M11,2H6M9,10L5,7M-2,-10L-5,-15M2,-10L5,-15" className="el" /><ellipse cy="3" rx="6.5" ry="9" className="e2" /><circle cy="-8" r="3.6" className="e1" /><path d="M0,-5V12" className="el" /></g>
+    <g transform="translate(1 19)"><path d="M0,-3C5,-3 9,2 7,6C5,9 2,6.500 0,6.500C-2,6.500 -5,9 -7,6C-9,2 -5,-3 0,-3Z" className="e1" />{[[-9.5, -3], [-3.6, -8], [3.6, -8], [9.5, -3]].map(([x, y]) => <ellipse key={x} cx={x} cy={y} rx="2.5" ry="3.4" className="e1" />)}</g>
+  </>),
+  "five-plants": (<><path d="M0,27C-1,10 1,-6 0,-16M0,16L-14,7M0,16L14,7M0,3L-13,-8M0,3L13,-8" className="el" />
+    {[[0, -14, 0, 0.78], [-13, 8, -62, 0.6], [13, 8, 62, 0.6], [-12, -7, -48, 0.66], [12, -7, 48, 0.66]].map(([x, y, a, k], i) => <path key={i} d={LEAF} transform={`translate(${x} ${y}) rotate(${a}) scale(${k}) translate(0 -13)`} className={i ? "e2" : "e1"} />)}</>),
   "leaf-shapes": (<>{[-60, -30, 0, 30, 60].map((a) => <g key={a} transform={`translate(0 20) rotate(${a})`}><path d={LEAF} transform="translate(0 -26) scale(.72)" className="e1" /><path d="M0,-2V-34" className="el" /></g>)}</>),
   "three-trees-one-outing": (<><path d={PINE} transform="translate(-17 5) scale(.8)" className="e2" /><path d={PINE} transform="translate(17 5) scale(.8)" className="e2" /><path d={PINE} transform="translate(0 0) scale(1.15)" className="e1" /><path d="M-28,20H28" className="el" /></>),
   "count-the-needles": (<>{[[-19, 2], [0, 3], [19, 5]].map(([x, n]) => <g key={x} transform={`translate(${x} 20)`}>{Array.from({ length: n }, (_, i) => { const a = (i - (n - 1) / 2) * (n === 5 ? 7 : 11); return <path key={i} d="M-1.1,0L0,-40L1.1,0Z" transform={`rotate(${a})`} className="e1 en" />; })}<rect x="-3.5" y="-4" width="7" height="9" rx="1.5" className="e2" /></g>)}</>),

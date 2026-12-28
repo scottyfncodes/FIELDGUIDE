@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { stubNetwork } from "./stubs";
+import { startAt, stubNetwork } from "./stubs";
 
 /* What the GITCRAFT remediation fixed, kept fixed: a broken screen shows a
    card instead of a blank page and leaves Safety reachable; the tab bar never
@@ -38,11 +38,13 @@ test("a broken Explore shows the fallback and Safety still opens from the tab ba
 
 test("a broken app shell falls back to a card that opens the Safety guide on its own", async ({ page }) => {
   await stubNetwork(page, []);
-  /* a cached forecast makes the header format a time; that call is made to throw */
+  /* the tab bar looks up the current section while the shell renders; that lookup is made to throw */
   await page.addInitScript(() => {
-    const day = new Date().toLocaleDateString("en-CA", { timeZone: "America/Denver" });
-    localStorage.setItem("co-trail-wx-v2", JSON.stringify({ ts: Date.now(), day, byTrail: {} }));
-    Date.prototype.toLocaleTimeString = () => { throw new Error("forced shell error"); };
+    const real = Array.prototype.indexOf;
+    Array.prototype.indexOf = function (this: unknown[], ...a: [unknown, number?]) {
+      if (this[0] === "explore" && this.length === 5) throw new Error("forced shell error");
+      return real.apply(this, a);
+    };
   });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: /field guide hit a problem/i })).toBeVisible();
@@ -95,8 +97,11 @@ test("small controls take a 44px tap, and pressing one shows it", async ({ page 
     const r = e.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     return [[0, -21], [0, 21], [-21, 0], [21, 0]].every(([dx, dy]) => { const h = document.elementFromPoint(cx + dx, cy + dy); return !!h && e.contains(h); });
   });
+  await startAt(page, "denver");
   await page.goto("/");
-  for (const sel of [".wx-btn", ".layer-tab", ".fchip"]) expect(await tapArea(sel), sel).toBe(true);
+  expect(await tapArea(".layer-tab"), ".layer-tab").toBe(true);
+  await page.goto("/#list=colorado");
+  for (const sel of [".wx-btn", ".fchip"]) expect(await tapArea(sel), sel).toBe(true);
   await page.goto("/#trail=greenmtn");
   for (const sel of [".det-act", ".seg-btn"]) expect(await tapArea(sel), sel).toBe(true);
   await page.goto("/#safety&flow=bleeding");

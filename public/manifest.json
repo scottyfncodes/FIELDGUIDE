@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Field Guide",
   "short_name": "Field Guide",
-  "description": "Colorado trails, fall color and dark skies, a field guide to the plants and wildlife along the way, safety and survival reference that works offline, and your own journal of what you find.",
+  "description": "Trails, fall color and dark skies around you, a field guide to the plants and wildlife along the way, safety and survival reference that works offline, and your own journal of what you find.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

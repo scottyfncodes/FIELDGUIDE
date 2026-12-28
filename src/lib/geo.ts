@@ -32,7 +32,7 @@ export function fmtDrive(min: number | null): string {
 }
 
 /* ---------- SUNRISE / SUNSET (NOAA approximation, no API) ---------- */
-export function sunTimes(lat: number, lon: number, date = new Date()): { rise: string; set: string } | null {
+export function sunTimes(lat: number, lon: number, tz: string, date = new Date()): { rise: string; set: string } | null {
   const rad = Math.PI / 180;
   const dayMs = 86400000;
   const J1970 = 2440588, J2000 = 2451545;
@@ -52,7 +52,7 @@ export function sunTimes(lat: number, lon: number, date = new Date()): { rise: s
   const H = Math.acos(cosH);
   const Jset = J2000 + (0.0009 + (H + lw) / (2 * Math.PI) + n) + 0.0053 * Math.sin(M) - 0.0069 * Math.sin(2 * L);
   const Jrise = Jnoon - (Jset - Jnoon);
-  const fmt = (dt: Date) => dt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone: "America/Denver" });
+  const fmt = (dt: Date) => dt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone: tz });
   return { rise: fmt(fromJulian(Jrise)), set: fmt(fromJulian(Jset)) };
 }
 

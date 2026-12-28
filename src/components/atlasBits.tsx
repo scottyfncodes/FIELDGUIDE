@@ -78,8 +78,9 @@ export function SpeciesArt({ s, thumb, className }: { s: Species; thumb?: string
   return <span className={"art art-glyph " + (className ?? "")}><LeafGlyph shape={s.leaf} /></span>;
 }
 
+/** a record's date, on the clock of the device that made it */
 export const fmtDate = (iso: string, opts: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", year: "numeric" }) =>
-  new Date(iso).toLocaleDateString("en-US", { timeZone: "America/Denver", ...opts });
+  new Date(iso).toLocaleDateString("en-US", opts);
 
 export function fmtDuration(fromIso: string, toIso: string | null, now = Date.now()) {
   const min = Math.max(0, Math.round(((toIso ? Date.parse(toIso) : now) - Date.parse(fromIso)) / 60000));

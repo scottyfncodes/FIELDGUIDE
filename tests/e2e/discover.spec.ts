@@ -175,7 +175,7 @@ test("wildlife with photo recognition: hedged suggestions, visible marks, nearby
   await expect(first).toContainText("Mountain Bluebird");
   await expect(first).toContainText("Possible match"); // "likely" capped: the bird was distant
   await expect(first).toContainText("42 research-grade sightings within 10 km");
-  await expect(page.getByText("The animal is small or far away in the frame")).toBeVisible();
+  await expect(page.getByText("The subject is small or far away in the frame")).toBeVisible();
   await expect(page.getByText(/get closer/i)).toBeVisible();
   await expect(page.locator("li.match").nth(1)).toContainText(/couldn't match this name/i); // not in the stub's taxa: can't be saved by name
   await expect(page.getByText(/certain/i)).toHaveCount(0);

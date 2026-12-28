@@ -51,7 +51,7 @@ Nothing is bundled, so coverage doesn't cost download size.
 | **National Park Service** public trails (NPS national dataset, FeatureServer 0) | every national park unit | trail class 1–5 where rated ("Unknown" stays unrated), surface, managed use, access notes, park name, edit date | live: CORS allowed, paged |
 | **BLM** routes (National GTLF public display, layer 7) | BLM land in every western state | route name, surface, managed modes of travel, access restriction, mapped miles | live: CORS allowed, paged |
 | **OpenStreetMap** via Overpass | North America (capped at 15 mi radius) | named footpaths, SAC scale, surface, dog rules | Overpass refuses datacenter clients (406), so it was written to its documented JSON format and couldn't be checked from the build box. If it fails, the other sources still show and the footer says it didn't answer |
-| **Atlas classics** | the original 47 | field-checked notes | in-app |
+| **The Colorado collection** | the original 47 | field-checked notes | in-app |
 
 **Checked live on 2026-10-28** by running the app's own `discover()` from a Vercel
 Sandbox (a datacenter, not a phone):
@@ -132,6 +132,30 @@ A searched trail can be **saved**, or have finds and outings logged at it. A com
 snapshot (simplified geometry plus attributes) is kept in the atlas store under
 `found`, and stays as long as something points at it.
 
+## No home state
+
+Nothing in the app assumes Colorado. Explore draws no map until there is a search point, and
+all three of its chapters are about that point:
+
+- **Trails**: the live search above.
+- **Fall color** (`src/lib/leafSeason.ts`): iNaturalist observations annotated "Colored
+  Leaves" (term 36, value 39, checked against `/controlled_terms`) within 80 km. The weekly
+  histogram gives the usual season (the weeks around the peak above 60% of it, on a
+  three-week average); under 60 autumn photos, or no autumn hump, it says it can't tell. The
+  map shows where such photos were taken in the last 30 days, or in the last finished season;
+  hidden locations are dropped and nearby photos thinned to one per ~3 miles.
+- **Dark skies**: tonight's sunset, darkness and Moon at the point, on the clock there
+  (`src/lib/zone.ts`, Open-Meteo `timezone=auto`; until it answers, the
+  device's clock, or an estimate from the longitude when the device's can't be right; the
+  screen says which), plus certified places within 150 miles. Places outside Colorado are
+  in `src/data/darkPlaces.ts`, generated from Wikidata (CC0) by `scripts/make-dark-places.py`.
+  Wikidata doesn't have every certified place, so the screen links DarkSky's own list.
+
+What was made by hand for Colorado is gated by `src/lib/guideArea.ts`: the plant key within 40
+miles of the state, and fall-color spots and the 47-trail collection (`#list=colorado`) within a
+150-mile day trip. The collection also stays reachable for anyone who has logged a hike in it.
+Old `#trail=` links and every saved log work as before.
+
 ## 4. Nature ID: wildlife
 
 These are three separate capabilities, kept separate on screen.
@@ -169,10 +193,12 @@ approved partner token, so it isn't an option today.
 5. **Save** to the journal: place (including saved search trails), note, and location as
    *none*, *approximate (~1 km)* or *exact*. Species iNaturalist marks as threatened or
    at risk never keep coordinates. When sensitivity can't be checked (offline), location
-   isn't kept either. "Sensitive" counts only statuses that apply here (worldwide, the
-   US or Colorado) plus iNaturalist's own location-hiding. iNaturalist lists every
+   isn't kept either. "Sensitive" counts only statuses that apply where the
+   person is (worldwide, or their country and state, from iNaturalist's `/places/nearby` for
+   a rounded point; `src/lib/region.ts`) plus iNaturalist's own location-hiding. If the
+   place can't be looked up, every status counts. iNaturalist lists every
    state's and province's rank, and checked live, Mountain Bluebird (S2B in Yukon) and
-   black bear (S1 in North Dakota) would otherwise read as at risk, while Canada lynx is
+   black bear (S1 in North Dakota) would otherwise read as at risk in Colorado, while Canada lynx is
    correctly flagged (S1 in Colorado). The full taxon record is always fetched before
    saving, because search results carry no statuses.
 

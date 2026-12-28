@@ -11,6 +11,7 @@ import { LOG_KEY } from "../../src/lib/storage";
 import { TRAILS } from "../../src/data/trails";
 import { COLORADO_LOCATIONS } from "../../src/data/foliage";
 import { SITES } from "../../src/data/darksky";
+import { DARK_PLACES } from "../../src/data/darkPlaces";
 
 const find = (speciesId: string | null, extra: Partial<NewObservation> = {}): NewObservation => ({
   kind: "find", speciesId, candidates: [], idMethod: speciesId ? "guide" : "none", placeRef: null,
@@ -21,11 +22,12 @@ beforeEach(() => reloadAtlas());
 
 describe("places", () => {
   it("indexes every trail, fall-color spot and dark-sky site under a stable, unique ref", () => {
-    expect(PLACES.length).toBe(TRAILS.length + COLORADO_LOCATIONS.length + SITES.length);
+    expect(PLACES.length).toBe(TRAILS.length + COLORADO_LOCATIONS.length + SITES.length + DARK_PLACES.length);
     expect(new Set(PLACES.map((p) => p.ref)).size).toBe(PLACES.length);
     expect(placeByRef("trail:greenmtn")?.name).toBe("Green Mountain Loop");
     expect(placeByRef("color:kenosha-pass")?.kind).toBe("color");
     expect(placeByRef("sky:great-sand-dunes")?.kind).toBe("sky");
+    expect(placeByRef("sky:Q223969")).toMatchObject({ kind: "sky", name: "Arches National Park", sub: "Utah" });
     expect(placeByRef("trail:nope")).toBeUndefined();
   });
 });

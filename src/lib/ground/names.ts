@@ -3,7 +3,7 @@
    overlapping another or anything already printed there. */
 import type { GroundLabel, LabelKind } from "./features";
 
-export type NameKind = LabelKind | "trail";
+export type NameKind = LabelKind | "trail" | "spot";
 export interface SheetName extends Omit<GroundLabel, "kind"> { kind: NameKind }
 export interface PlacedName extends SheetName { lines: string[] }
 export interface Box { x: number; y: number; w: number; h: number }
@@ -12,7 +12,7 @@ export interface Box { x: number; y: number; w: number; h: number }
 const TYPE: Record<NameKind, { px: number; ch: number; minZ: number }> = {
   city: { px: 15, ch: 8.6, minZ: 0 }, town: { px: 13, ch: 7.4, minZ: 8 }, village: { px: 12, ch: 6.2, minZ: 9.5 }, hamlet: { px: 12, ch: 6.2, minZ: 11.4 },
   water: { px: 12, ch: 6.2, minZ: 9.5 }, park: { px: 12, ch: 6, minZ: 9.5 }, peak: { px: 12, ch: 6, minZ: 9 },
-  interstate: { px: 12, ch: 7.4, minZ: 6 }, highway: { px: 12, ch: 7.4, minZ: 9 }, trail: { px: 12, ch: 6.2, minZ: 0 },
+  interstate: { px: 12, ch: 7.4, minZ: 6 }, highway: { px: 12, ch: 7.4, minZ: 9 }, trail: { px: 12, ch: 6.2, minZ: 0 }, spot: { px: 12.5, ch: 6.4, minZ: 0 },
 };
 export const isShield = (k: NameKind) => k === "interstate" || k === "highway";
 
@@ -34,7 +34,8 @@ export function nameBox(n: { kind: NameKind; lines: string[]; sub?: string }, x:
   if (isShield(n.kind)) { const w = n.lines[0].length * t.ch + 10; return { x: x - w / 2, y: y - 9, w, h: 18 }; }
   const w = Math.max(...n.lines.map((l) => l.length), n.sub?.length ?? 0) * t.ch, rows = n.lines.length + (n.sub ? 1 : 0);
   const lh = t.px * 1.12;
-  /* a summit's name hangs under its mark; the rest sit on their point */
+  /* a summit's or a spot's name hangs under its mark; the rest sit on their point */
+  if (n.kind === "spot") return { x: x - w / 2, y: y + 9, w, h: rows * lh + 3 };
   return { x: x - w / 2, y: n.kind === "peak" ? y - 5 : y - (rows * lh) / 2, w, h: rows * lh + (n.kind === "peak" ? 12 : 0) };
 }
 

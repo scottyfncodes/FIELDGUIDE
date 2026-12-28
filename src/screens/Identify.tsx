@@ -13,7 +13,8 @@ import { currentMonth } from "../lib/season";
 import { CameraMark, LeafGlyph } from "../components/Glyphs";
 import { SpeciesArt, Tag } from "../components/atlasBits";
 import { useActions } from "../components/PlaceSections";
-import { WILD_GROUPS } from "../lib/vision";
+import { PLANT_GROUP, WILD_GROUPS } from "../lib/vision";
+import { inPlantKeyArea } from "../lib/guideArea";
 import type { WildGroup } from "../lib/vision";
 import type { Origin } from "../lib/discover";
 import { WildID } from "./WildID";
@@ -21,7 +22,7 @@ import { WildID } from "./WildID";
 type Step = "start" | "key" | "results" | "save";
 interface Shot { blob: Blob; thumb: string }
 
-type Kind = "plant" | WildGroup;
+type Kind = "key" | WildGroup;
 
 export function Identify({ at, near, onDone }: { at: PlaceRef | null; near: Origin | null; onDone: () => void }) {
   const act = useActions();
@@ -29,6 +30,10 @@ export function Identify({ at, near, onDone }: { at: PlaceRef | null; near: Orig
   const atlas = useAtlas();
   const out = activeOuting(atlas);
   const month = currentMonth();
+  /* the hand-written key only knows Colorado plants, so it's offered there; everywhere
+     else a plant is compared with what's been recorded around you, like any wildlife */
+  const spot = placeByRef(out?.placeRef ?? at) ?? near;
+  const keyFits = inPlantKeyArea(spot);
   const [step, setStep] = useState<Step>("start");
   const [shot, setShot] = useState<Shot | null>(null);
   const [busy, setBusy] = useState(false);
@@ -72,13 +77,13 @@ export function Identify({ at, near, onDone }: { at: PlaceRef | null; near: Orig
       <div className="screen identify">
         <section className="id-start">
           <SceneHead set="identify" eyebrow="No. 2 · Nature ID" eyebrowHidden title="What did you find?" />
-          <p className="screen-lede">Pick what it is. Plants go through the field key; birds, insects and other animals start from your photo and the sightings recorded around you.</p>
+          <p className="screen-lede">Pick what it is. Start from your photo, then compare it with what people have recorded around you.</p>
           {out && <p className="context-line">Saving to your outing at <b>{placeByRef(out.placeRef)?.name ?? "an unnamed place"}</b>.</p>}
           {!out && at && <p className="context-line">At <b>{placeByRef(at)?.name}</b>.</p>}
           <div className="kind-pick" role="group" aria-label="What kind of thing">
-            <button type="button" className="kind-btn kind-plant" onClick={() => setKind("plant")}>
+            <button type="button" className="kind-btn kind-plant" onClick={() => setKind(keyFits ? "key" : "plant")}>
               <Specimen kind="plant" />
-              <b>Plant</b><small>Trees, shrubs and wildflowers. Field key, {SPECIES.length} Colorado species</small>
+              <b>Plant</b><small>{PLANT_GROUP.hint}</small>
             </button>
             {WILD_GROUPS.map((g) => (
               <button key={g.key} type="button" className={"kind-btn kind-" + g.key} onClick={() => setKind(g.key)}>
@@ -92,10 +97,11 @@ export function Identify({ at, near, onDone }: { at: PlaceRef | null; near: Orig
       </div>
     );
   }
-  if (kind !== "plant") {
+  if (kind !== "key") {
     return (
       <div className="screen identify">
         <WildID key={kind} group={kind} at={at} near={near} onBack={() => setKind(null)} onDone={(id) => { setKind(null); onDone(); act.openObs(id); }} />
+        {kind === "plant" && (keyFits || !spot) && <p className="quiet small">In Colorado? A field key covers {SPECIES.length} common plants there. <button type="button" className="linkish" onClick={() => setKind("key")}>Use the Colorado key</button></p>}
       </div>
     );
   }
@@ -106,7 +112,7 @@ export function Identify({ at, near, onDone }: { at: PlaceRef | null; near: Orig
         <section className="id-start">
           <p className="screen-eyebrow" aria-hidden="true">No. 2 · A field key</p>
           <h2 className="screen-title">Which plant?</h2>
-          <p className="screen-lede">Take a photo of the leaf, needles or flower, then answer a few quick questions. The plant guide suggests what it might be.</p>
+          <p className="screen-lede">Take a photo of the leaf, needles or flower, then answer a few quick questions. The key suggests which Colorado plant it might be.</p>
           {out && <p className="context-line">Saving to your outing at <b>{placeByRef(out.placeRef)?.name ?? "an unnamed place"}</b>.</p>}
           {!out && at && <p className="context-line">At <b>{placeByRef(at)?.name}</b>.</p>}
           <label className={"capture" + (busy ? " busy" : "")}>
@@ -124,6 +130,7 @@ export function Identify({ at, near, onDone }: { at: PlaceRef | null; near: Orig
           {err && <p className="notice" role="alert">{err}</p>}
           <p className="quiet small">If the camera doesn't open, Safari may not have permission: Settings, Safari, Camera. Photos stay on this device.</p>
           <p className="quiet small">The guide covers {SPECIES.length} common Colorado trees, shrubs and wildflowers. <button type="button" className="linkish" onClick={act.openGuide}>Browse the field guide</button></p>
+          <button type="button" className="linkish" onClick={() => setKind("plant")}>Compare with plants recorded nearby instead</button>
           <button type="button" className="linkish" onClick={() => setKind(null)}>Not a plant? Choose again</button>
         </section>
       )}
@@ -177,7 +184,7 @@ export function Identify({ at, near, onDone }: { at: PlaceRef | null; near: Orig
       {step === "results" && group && (
         <section className="id-results" aria-label="Possible matches">
           <p className="id-disclaimer"><Tag p="suggestion" /> Based on your {answered} answer{answered === 1 ? "" : "s"}, not on the photo. Check the field marks before you settle on a name.</p>
-          {short.length === 0 && <p className="quiet">Nothing in the guide fits those answers. It may be something the guide doesn't cover yet. You can still save it as unidentified.</p>}
+          {short.length === 0 && <p className="quiet">Nothing in the guide fits those answers. It may be something the guide doesn't cover yet. <button type="button" className="linkish" onClick={() => setKind("plant")}>Compare with plants recorded nearby</button>, or save it as unidentified.</p>}
           <ol className="matches">
             {short.map((m) => <MatchCard key={m.species.id} m={m} chosen={chosen === m.species.id} onChoose={() => { setChosen(m.species.id); setStep("save"); }} />)}
           </ol>

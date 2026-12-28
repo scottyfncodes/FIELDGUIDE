@@ -13,7 +13,7 @@ import type { WildGroup } from "./vision";
               given months: "observed sightings", never "likely to occur"
      taxon    one species: photo, Wikipedia summary, conservation statuses,
               iconic group, observation count
-     months   research-grade records by month near a point, or in Colorado
+     months   research-grade records by month near a point, or in the US
      resolve  the model's scientific name -> an active iNaturalist taxon,
               by exact name only. Everything after that uses the taxon id.
 
@@ -74,18 +74,22 @@ export async function fetchNearbyWildlife(
   }
 }
 
-/* A status counts for the "sensitive" safeguard only where it applies to
-   this app's people: worldwide (no place), the United States, or Colorado.
-   iNaturalist lists every state and province's status, so a species can be
-   rare in Yukon and common here (checked live: Mountain Bluebird is S2B in
-   Yukon, black bear S1 in North Dakota; Canada lynx is S1 in Colorado). */
-const RELEVANT_PLACE = /^(colorado|united states)\b/i;
-export const statusApplies = (s: Pick<ConservationStatus, "place">) => !s.place || RELEVANT_PLACE.test(s.place);
+/* A status counts for the "sensitive" safeguard only where it applies to the
+   person: worldwide (no place), or the country and state they're in (`home`,
+   from lib/region.ts). iNaturalist lists every state and province's status, so
+   a species can be rare in Yukon and common here (checked live: Mountain
+   Bluebird is S2B in Yukon, black bear S1 in North Dakota; Canada lynx is S1
+   in Colorado). When we don't know where they are, every place counts: better
+   to withhold a location that didn't need it than to keep one that did. */
+export type Home = readonly string[] | null;
+const placeKey = (s: string) => s.toLowerCase().split(",")[0].trim();
+export const statusApplies = (s: Pick<ConservationStatus, "place">, home: Home) =>
+  !s.place || !home || home.some((h) => placeKey(h) === placeKey(s.place!));
 const atRisk = (s: ConservationStatus) =>
   (s.iucn != null && s.iucn >= 30 && s.iucn < 70) || /\b(endangered|threatened|vulnerable)\b/i.test(s.statusName ?? "") ||
   /^(S1|S2|G1|G2|EN|CR|VU|LE|LT|T|E)(\b|[A-Z])/i.test(s.status);
 
-export function parseWildTaxon(t: any): WildTaxon | null {
+export function parseWildTaxon(t: any, home: Home = null): WildTaxon | null {
   if (!t || typeof t.id !== "number") return null;
   const raw: (ConservationStatus & { obscured: boolean })[] = (Array.isArray(t.conservation_statuses) ? t.conservation_statuses : [])
     .filter((s: any) => s && typeof s.status === "string")
@@ -99,11 +103,11 @@ export function parseWildTaxon(t: any): WildTaxon | null {
     raw.unshift({ authority: cs.authority ?? null, status: cs.status, statusName: cs.status_name ?? null, place: cs.place?.display_name ?? null,
       iucn: typeof cs.iucn === "number" ? cs.iucn : null, obscured: cs.geoprivacy === "obscured" || cs.geoprivacy === "private" });
   }
-  const relevant = raw.filter(statusApplies);
+  const relevant = raw.filter((s) => statusApplies(s, home));
   /* iNaturalist's own flag, or a status here that is at risk or makes iNaturalist hide locations */
   const sensitive = t.threatened === true || relevant.some((s) => s.obscured || atRisk(s));
   /* show the statuses that apply here first; the rest are other places' lists */
-  const statuses = [...relevant, ...raw.filter((s) => !statusApplies(s))].map(({ obscured: _o, ...s }) => s);
+  const statuses = [...relevant, ...raw.filter((s) => !statusApplies(s, home))].map(({ obscured: _o, ...s }) => s);
   return {
     id: t.id, name: String(t.name ?? ""), common: t.preferred_common_name ?? null, rank: String(t.rank ?? ""),
     iconic: t.iconic_taxon_name ?? null, photo: parsePhoto(t.default_photo), summary: stripHtml(t.wikipedia_summary),
@@ -112,12 +116,12 @@ export function parseWildTaxon(t: any): WildTaxon | null {
   };
 }
 
-export async function fetchWildTaxon(id: number, fetchImpl?: typeof fetch): Promise<WildTaxon | null> {
-  const key = `wtaxon2:${id}`; // v2: sensitivity scoped to Colorado / US / worldwide
+export async function fetchWildTaxon(id: number, home: Home = null, fetchImpl?: typeof fetch): Promise<WildTaxon | null> {
+  const key = `wtaxon3:${id}:${home?.join("+") ?? "any"}`; // v3: sensitivity scoped to where the person is
   const hit = cached<WildTaxon>(key, 30 * DAY);
   if (hit) return hit;
   try {
-    const t = parseWildTaxon((await getJson(`/taxa/${id}`, fetchImpl))?.results?.[0]);
+    const t = parseWildTaxon((await getJson(`/taxa/${id}`, fetchImpl))?.results?.[0], home);
     if (t) store(key, t);
     return t;
   } catch {
@@ -125,17 +129,17 @@ export async function fetchWildTaxon(id: number, fetchImpl?: typeof fetch): Prom
   }
 }
 
-/** Records by month (index 0 = January): near a point when given, else Colorado (place 34). */
-export async function fetchWildMonths(id: number, near: { lat: number; lon: number } | null, fetchImpl?: typeof fetch): Promise<{ months: number[]; where: "near" | "colorado" } | null> {
-  const where = near ? `lat=${near.lat.toFixed(2)}&lng=${near.lon.toFixed(2)}&radius=50` : "place_id=34";
-  const key = `wmonths:${id}:${near ? `${near.lat.toFixed(1)},${near.lon.toFixed(1)}` : "co"}`;
-  const hit = cached<{ months: number[]; where: "near" | "colorado" }>(key, 30 * DAY);
+/** Records by month (index 0 = January): near a point when given, else the whole US (iNaturalist place 1). */
+export async function fetchWildMonths(id: number, near: { lat: number; lon: number } | null, fetchImpl?: typeof fetch): Promise<{ months: number[]; where: "near" | "us" } | null> {
+  const where = near ? `lat=${near.lat.toFixed(2)}&lng=${near.lon.toFixed(2)}&radius=50` : "place_id=1";
+  const key = `wmonths:${id}:${near ? `${near.lat.toFixed(1)},${near.lon.toFixed(1)}` : "us"}`;
+  const hit = cached<{ months: number[]; where: "near" | "us" }>(key, 30 * DAY);
   if (hit) return hit;
   try {
     const j = await getJson(`/observations/histogram?taxon_id=${id}&${where}&interval=month_of_year&quality_grade=research`, fetchImpl);
     const m = j?.results?.month_of_year;
     if (!m) return null;
-    const out = { months: Array.from({ length: 12 }, (_, i) => Number(m[i + 1]) || 0), where: near ? "near" as const : "colorado" as const };
+    const out = { months: Array.from({ length: 12 }, (_, i) => Number(m[i + 1]) || 0), where: near ? "near" as const : "us" as const };
     store(key, out);
     return out;
   } catch {
@@ -168,7 +172,7 @@ export async function searchWildTaxa(q: string, group: WildGroup | null, fetchIm
   if (q.trim().length < 2) return [];
   try {
     const j = await getJson(`/taxa/autocomplete?q=${encodeURIComponent(q.trim())}&is_active=true&per_page=15`, fetchImpl);
-    const iconic = group ? groupMeta(group).iconic : ["Aves", "Insecta", "Arachnida", "Mammalia", "Reptilia", "Amphibia"];
+    const iconic = group ? groupMeta(group).iconic : ["Aves", "Insecta", "Arachnida", "Mammalia", "Reptilia", "Amphibia", "Plantae"];
     return (Array.isArray(j?.results) ? j.results : [])
       .filter((t: any) => typeof t?.id === "number" && iconic.includes(t.iconic_taxon_name))
       .map((t: any) => ({ taxonId: t.id, name: String(t.name ?? ""), common: t.preferred_common_name ?? null, iconic: t.iconic_taxon_name ?? null, count: Number(t.observations_count) || 0, photo: parsePhoto(t.default_photo) }));
@@ -178,7 +182,7 @@ export async function searchWildTaxa(q: string, group: WildGroup | null, fetchIm
 }
 
 export const ICONIC_LABEL: Record<string, string> = {
-  Aves: "Bird", Insecta: "Insect", Arachnida: "Spider or kin", Mammalia: "Mammal", Reptilia: "Reptile", Amphibia: "Amphibian",
+  Aves: "Bird", Insecta: "Insect", Arachnida: "Spider or kin", Mammalia: "Mammal", Reptilia: "Reptile", Amphibia: "Amphibian", Plantae: "Plant",
 };
 
 /* General wildlife-watching conduct by group (the usual leave-it-be advice), never a claim about a particular species. */

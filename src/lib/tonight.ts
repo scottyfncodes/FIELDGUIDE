@@ -8,8 +8,8 @@ import { localDateOf, zonedToUtc } from "./astro/time";
    The computed half of LOOKUP, for any place in the atlas: darkness and the
    Moon. All of it is astronomy (LOOKUP's "computed" label), worked out on the
    phone with no network. It is not LOOKUP's full go/no-go call, which also
-   needs the cloud forecast and the drive; the place page links to LOOKUP for that. */
-const TZ = "America/Denver";
+   needs the cloud forecast and the drive; the place page links to LOOKUP for that.
+   The clock is the place's own time zone, handed in by the caller (lib/zone.ts). */
 
 export interface Tonight {
   sunset: number | null;
@@ -28,11 +28,11 @@ export interface Tonight {
 
 const ms = (jd: number | null) => (jd == null ? null : fromJD(jd).getTime());
 
-export function tonightAt(lat: number, lon: number, now = new Date()): Tonight {
-  const d = localDateOf(now.getTime(), TZ);
+export function tonightAt(lat: number, lon: number, tz: string, now = new Date()): Tonight {
+  const d = localDateOf(now.getTime(), tz);
   /* before about 6 AM, "tonight" is the night already in progress */
-  const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", hourCycle: "h23" }).format(now));
-  const noon = zonedToUtc(d.year, d.month, d.day, 12, 0, TZ) - (hour < 6 ? 86_400_000 : 0);
+  const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", hourCycle: "h23" }).format(now));
+  const noon = zonedToUtc(d.year, d.month, d.day, 12, 0, tz) - (hour < 6 ? 86_400_000 : 0);
   const jdNoon = toJD(new Date(noon));
   const sun = sunTimesForNight(jdNoon, lat, lon);
   const startJd = sun.sunset ?? jdNoon + 0.25;
@@ -43,14 +43,14 @@ export function tonightAt(lat: number, lon: number, now = new Date()): Tonight {
 
   let moonFree = 0;
   if (sun.astroDusk != null && sun.astroDawn != null) {
-    const step = 10 / 1440;
+    const step = 1 / 1440;
     const moonUp = (jd: number) => {
       /* walk the rise/set events: up at start, toggled at each crossing before jd */
       const events = [...mt.rises.map((t) => ({ t, up: true })), ...mt.sets.map((t) => ({ t, up: false }))]
         .filter((e) => e.t <= jd).sort((a, b) => a.t - b.t);
       return events.length ? events[events.length - 1].up : mt.upAtStart;
     };
-    for (let jd = sun.astroDusk; jd < sun.astroDawn; jd += step) if (!moonUp(jd)) moonFree += 10;
+    for (let jd = sun.astroDusk + step / 2; jd < sun.astroDawn; jd += step) if (!moonUp(jd)) moonFree++;
   }
 
   return {
@@ -61,5 +61,5 @@ export function tonightAt(lat: number, lon: number, now = new Date()): Tonight {
   };
 }
 
-export const fmtClock = (t: number | null) =>
-  t == null ? "none" : new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" }).format(new Date(t));
+export const fmtClock = (t: number | null, tz: string) =>
+  t == null ? "none" : new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(new Date(t));

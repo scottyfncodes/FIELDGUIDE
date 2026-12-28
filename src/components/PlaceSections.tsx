@@ -5,7 +5,6 @@ import {
   activeOuting, endOuting, isSaved, observationsAt, startOuting, toggleSaved, useAtlas,
 } from "../lib/atlas";
 import type { Observation } from "../lib/atlas";
-import { taxonUrl } from "../lib/inat";
 import { SpeciesArt, Tag, fmtDate, fmtDuration, useNearby } from "./atlasBits";
 import { placeByRef } from "../lib/places";
 
@@ -135,12 +134,12 @@ export function NearbyNature({ place }: { place: Place }) {
                     <span className="near-tag">In guide</span>
                   </button>
                 ) : (
-                  <a className="near-row" href={taxonUrl(n.taxonId)} target="_blank" rel="noreferrer">
-                    {/* no uncredited photos: iNaturalist images are CC licensed and need their credit line */}
+                  <button type="button" className="near-row" onClick={() => act.openTaxon(n.taxonId)}>
+                    {/* no uncredited photos: iNaturalist images are CC licensed; the credit is on the species page */}
                     <span className="art near-art near-out" aria-hidden="true" />
                     <span className="near-text"><b>{n.common ?? n.name}</b><i>{n.name}</i></span>
                     <span className="near-n">{n.count}<small>records</small></span>
-                  </a>
+                  </button>
                 )}
               </li>
             );

@@ -29,19 +29,32 @@ interface Props {
   origin: Origin;
   radiusMi: number;
   trails: FoundTrail[];
-  classics: { id: string; name: string; lat: number; lon: number }[];
+  spots: MapSpot[];
   selected: string | null;
   onSelect: (id: string | null) => void;
-  onSelectClassic: (id: string) => void;
+  onSelectSpot: (id: string) => void;
+  /** what the spots are, when the map is about them and not about trails */
+  about?: { noun: string; listed: boolean; key: ReactNode };
   /** trails are still being looked up: the ground shows first */
   searching?: boolean;
   children?: ReactNode;
 }
 
+/** A place marked on the sheet: a hand-checked trail, a fall-color spot, a dark-sky place. */
+export interface MapSpot { id: string; name: string; lat: number; lon: number; shape: "tri" | "leaf" | "moon"; cls?: string; named?: boolean }
+const SPOT_SHAPE: Record<MapSpot["shape"], string> = {
+  tri: "M0,-8L7.5,5.500L-7.5,5.500Z",
+  leaf: "M0,-10C7.5,-4.500 7.5,3.500 0,10C-7.5,3.500 -7.5,-4.500 0,-10Z",
+  moon: "M-1.5,-7.500A7.5,7.5 0 1 0 7.4,1.500A6.2,6.2 0 0 1 -1.5,-7.500Z",
+};
+export function SpotMark({ shape, cls, on }: { shape: MapSpot["shape"]; cls?: string; on?: boolean }) {
+  return <path d={SPOT_SHAPE[shape]} className={"dm-spot dm-spot-" + shape + (cls ? " " + cls : "") + (on ? " on" : "")} />;
+}
+
 const weight = (mi: number) => (mi >= 3 ? "long" : mi >= 1 ? "mid" : "short");
 const HOME = { cx: 0, cy: 0 };
 
-export function DiscoveryMap({ origin, radiusMi, trails, classics, selected, onSelect, onSelectClassic, searching, children }: Props) {
+export function DiscoveryMap({ origin, radiusMi, trails, spots, selected, onSelect, onSelectSpot, about, searching, children }: Props) {
   const frame = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 360, h: 320 });
   const sheet = useMemo(() => sheetAt(origin.lat, origin.lon), [origin.lat, origin.lon]);
@@ -154,8 +167,12 @@ export function DiscoveryMap({ origin, radiusMi, trails, classics, selected, onS
     if (!wasTap) return;
     const wx = view.cx + (p.x - size.w / 2) / view.k, wy = view.cy + (p.y - size.h / 2) / view.k;
     const hit = HIT_PX / view.k;
-    const classic = classics.find((c) => Math.hypot(sheet.x(c.lon) - wx, sheet.y(c.lat) - wy) <= hit);
-    if (classic) { onSelectClassic(classic.id); return; }
+    let spot: { id: string; d: number } | null = null;
+    for (const c of spots) {
+      const d = Math.hypot(sheet.x(c.lon) - wx, sheet.y(c.lat) - wy);
+      if (d <= hit && (!spot || d < spot.d)) spot = { id: c.id, d };
+    }
+    if (spot) { onSelectSpot(spot.id); return; }
     let best: { id: string; d: number } | null = null;
     for (const l of lines) for (const [x, y] of l.pts) {
       const d = Math.hypot(x - wx, y - wy);
@@ -220,12 +237,14 @@ export function DiscoveryMap({ origin, radiusMi, trails, classics, selected, onS
       }
       return best ? [best] : [];
     });
+    const spotNames = spots.filter((s) => s.named).map((s, i): SheetName =>
+      ({ kind: "spot", text: s.name, u: sheet.u0 + sheet.x(s.lon) / sheet.worldMi, v: sheet.v0 + sheet.y(s.lat) / sheet.worldMi, rank: i / 10 }));
     const star = { x: c.x - 12, y: c.y - 12, w: 30 + youLbl.length * 7.8, h: 24 };
     const taken = [star, { x: size.w - 66, y: 0, w: 66, h: 166 }, { x: 0, y: size.h - 44, w: size.w / 3, h: 44 },
       ...[rim, inner].map((r) => ({ x: c.x - 30, y: c.y + r[r.length / 2].y * v.k - 9, w: 60, h: 18 })), { x: c.x - 10, y: c.y + rim[0].y * v.k - 10, w: 20, h: 20 },
-      ...classics.map((k) => ({ x: c.x + sheet.x(k.lon) * v.k - 8, y: c.y + sheet.y(k.lat) * v.k - 8, w: 16, h: 14 }))];
-    return placeNames([...(ground?.labels ?? []), ...own], at, size.w, size.h, ground?.zoom ?? zoomFor(sheet, v.k, 512), taken);
-  }, [ground, trails, classics, sheet, size, radiusMi]);
+      ...spots.map((k) => ({ x: c.x + sheet.x(k.lon) * v.k - 8, y: c.y + sheet.y(k.lat) * v.k - 8, w: 16, h: 14 }))];
+    return placeNames([...(ground?.labels ?? []), ...own, ...spotNames], at, size.w, size.h, ground?.zoom ?? zoomFor(sheet, v.k, 512), taken);
+  }, [ground, trails, spots, sheet, size, radiusMi]);
 
   /* ---- trailheads: a square where there's room, a dot where they crowd or a name is printed ---- */
   const heads = useMemo(() => {
@@ -270,7 +289,7 @@ export function DiscoveryMap({ origin, radiusMi, trails, classics, selected, onS
     <div className={"dm-frame" + (searching ? " dm-searching" : "")} ref={frame}>
       {drawable && <MapGround sheet={sheet} view={view} size={size} onDrawn={onDrawn} />}
       <svg className={"dm" + (sel ? " dm-picked" : "")} width={size.w} height={size.h} viewBox={`0 0 ${size.w} ${size.h}`} style={{ ["--ink-w" as string]: ink.toFixed(3) }}
-        role="img" aria-label={searching ? `Map around ${origin.label}. Looking for trails.` : `Map of ${trails.length} trails within ${radiusMi} miles of ${origin.label}. The list below has the same trails.`}
+        role="img" aria-label={about ? `Map of ${spots.length} ${about.noun} within ${radiusMi} miles of ${origin.label}.${about.listed ? " The list has the same places." : ""}` : searching ? `Map around ${origin.label}. Looking for trails.` : `Map of ${trails.length} trails within ${radiusMi} miles of ${origin.label}. The list below has the same trails.`}
         onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={(e) => pointers.current.delete(e.pointerId)} onWheel={onWheel}>
         <rect className="dm-hit" x="0" y="0" width={size.w} height={size.h} />
         {/* outside the search ring the sheet fades back */}
@@ -297,9 +316,9 @@ export function DiscoveryMap({ origin, radiusMi, trails, classics, selected, onS
         <RingLabel x={o.x} y={south(inner)} text={ringLbl(innerMi)} />
         <RingLabel x={o.x} y={south(rim)} text={ringLbl(radiusMi)} />
         {shownNames.map((n) => { const p = nameAt(n); return <Name key={n.kind + n.text + n.u} n={n} x={p.x} y={p.y} />; })}
-        {classics.map((c) => {
+        {spots.slice().sort((a, b) => Number(a.id === selected) - Number(b.id === selected)).map((c) => {
           const p = scr(c.lat, c.lon);
-          return <path key={c.id} d={`M${p.x},${p.y - 8} L${p.x + 7.5},${p.y + 5.5} L${p.x - 7.5},${p.y + 5.5} Z`} className="dm-classic" />;
+          return <g key={c.id} transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`}><SpotMark shape={c.shape} cls={c.cls} on={c.id === selected} /></g>;
         })}
         {sel && selLbl && <text x={selLbl.x} y={selLbl.y} className="dm-sel-lbl" textAnchor="middle">{sel.name}</text>}
         <g transform={`translate(${o.x} ${o.y})`}>
@@ -326,12 +345,14 @@ export function DiscoveryMap({ origin, radiusMi, trails, classics, selected, onS
     </div>
     <div className="dm-key">
       <ul aria-label="Map key">
+        {about ? about.key : <>
         <li><svg viewBox="0 0 26 14" width="26" height="14" aria-hidden="true"><path d="M1,10 C7,1 13,14 25,4" className="dm-case" /><path d="M1,10 C7,1 13,14 25,4" className="dm-trail dm-long" /></svg>Trail, heavier if longer</li>
         <li><svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><TrailheadMark x={7} y={7} /></svg>Trailhead</li>
-        <li><svg viewBox="0 0 17 16" width="17" height="16" aria-hidden="true"><path d="M8.5,1.2 L16,14.7 L1,14.7 Z" className="dm-classic" /></svg>Atlas classic</li>
+        {!!spots.length && <li><SpotKey shape="tri" />Hand-checked trail</li>}
+        </>}
         {info?.interval && <li><svg viewBox="0 0 26 14" width="26" height="14" aria-hidden="true"><path d="M1,5 C9,0 15,9 25,4 M1,11 C9,6 15,14 25,10" className="dm-key-contour" /></svg>Contour every {info.interval.toLocaleString("en-US")} ft</li>}
       </ul>
-      <p>{lost ? "The map background didn't load, so this sheet is plain paper. The trails on it are still exact. "
+      <p>{lost ? "The map background didn't load, so this sheet is plain paper. What's marked on it is still in the right place. "
         : info?.features === "fail" ? "Roads, water and names didn't load. " : info?.terrain === "fail" ? "Terrain didn't load. " : ""}
         Rings are straight-line miles. {!lost && <>Map: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>, <a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">OpenMapTiles</a>, <a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">OpenFreeMap</a>. Terrain: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener noreferrer">USGS and others</a>.</>}
       </p>
@@ -339,6 +360,9 @@ export function DiscoveryMap({ origin, radiusMi, trails, classics, selected, onS
     </>
   );
 }
+
+export const SpotKey = ({ shape, cls }: { shape: MapSpot["shape"]; cls?: string }) =>
+  <svg viewBox="-10 -11 20 22" width="17" height="18" aria-hidden="true"><SpotMark shape={shape} cls={cls} /></svg>;
 
 /* sits in the ring's gap on its own slip of paper, so no trail runs through the number */
 function RingLabel({ x, y, text, north }: { x: number; y: number; text: string; north?: boolean }) {
@@ -367,7 +391,7 @@ function Name({ n, x, y }: { n: PlacedName; x: number; y: number }) {
     );
   }
   const lh = n.kind === "city" ? 16 : n.kind === "town" ? 14.5 : 13.4;
-  const top = n.kind === "peak" ? 16 : -((n.lines.length - 1) * lh) / 2 + 4;
+  const top = n.kind === "peak" ? 16 : n.kind === "spot" ? 21 : -((n.lines.length - 1) * lh) / 2 + 4;
   return (
     <g className={"gn gn-" + n.kind} transform={`translate(${x.toFixed(1)} ${y.toFixed(1)})`}>
       {n.kind === "peak" && <path d="M-3.6,-3.6 L3.6,3.6 M3.6,-3.6 L-3.6,3.6" />}

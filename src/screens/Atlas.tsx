@@ -4,7 +4,7 @@ import type { Log } from "../data/types";
 import { GROUP_LABEL, SPECIES } from "../data/species";
 import type { Group } from "../data/species";
 import { activeOuting, collection, endOuting, getAtlas, observationsOn, replaceAtlas, useAtlas, wildCollection } from "../lib/atlas";
-import type { AtlasData } from "../lib/atlas";
+import type { AtlasData, WildEntry } from "../lib/atlas";
 import { KIND_LABEL, PLACES, foundPlaces, placeByRef } from "../lib/places";
 import { WildArt } from "../components/Wildlife";
 import { ICONIC_LABEL } from "../lib/wildlife";
@@ -12,6 +12,8 @@ import { detectSource, importLeafHunter, importLookup } from "../lib/importers";
 import { processImage, putPhoto } from "../lib/photos";
 import { TRAILS } from "../data/trails";
 import { ObsRow, useActions } from "../components/PlaceSections";
+import { inPlantKeyArea } from "../lib/guideArea";
+import type { Origin } from "../lib/discover";
 import { SpeciesArt, fmtDate, fmtDuration } from "../components/atlasBits";
 
 type View = "species" | "places" | "outings" | "journal";
@@ -22,13 +24,16 @@ const VIEWS: { key: View; label: string }[] = [
   { key: "journal", label: "Journal" },
 ];
 
-export function Atlas({ log }: { log: Log }) {
+export function Atlas({ log, near }: { log: Log; near: Origin | null }) {
   const d = useAtlas();
   const act = useActions();
   const [view, setView] = useState<View>("species");
   const col = useMemo(() => collection(d), [d]);
   const found = new Set(col.map((e) => e.speciesId));
-  const hiked = TRAILS.filter((t) => log[t.id]?.done).length;
+  /* walked: trails marked hiked, plus any found trail an outing finished on */
+  const walked = new Set([...TRAILS.filter((t) => log[t.id]?.done).map((t) => `trail:${t.id}`), ...d.outings.filter((o) => o.endedAt && o.placeRef?.startsWith("found:")).map((o) => o.placeRef!)]);
+  /* the plant key's checklist only makes sense where its plants grow */
+  const checklist = inPlantKeyArea(near);
   const out = activeOuting(d);
   const empty = !d.observations.length && !d.outings.length && !d.saved.length;
 
@@ -37,14 +42,14 @@ export function Atlas({ log }: { log: Log }) {
       <header className="atlas-hd">
         <SceneHead set="atlas" eyebrow="No. 3 · The collection" eyebrowHidden title="Field Journal" />
         <dl className="tally-row">
-          <div><dt>Plants</dt><dd>{found.size}<small>/{SPECIES.length}</small></dd></div>
+          <div><dt>Plants</dt><dd>{found.size + wildCollection(d, "plants").length}</dd></div>
           <div><dt>Wildlife</dt><dd>{wildCollection(d).length}</dd></div>
           <div><dt>Finds</dt><dd>{d.observations.filter((o) => o.kind === "find").length}</dd></div>
-          <div><dt>Trails hiked</dt><dd>{hiked}<small>/{TRAILS.length}</small></dd></div>
+          <div><dt>Trails walked</dt><dd>{walked.size}</dd></div>
         </dl>
-        <div className="progress" role="progressbar" aria-label="Plant guide species found" aria-valuemin={0} aria-valuemax={SPECIES.length} aria-valuenow={found.size}>
+        {checklist && <div className="progress" role="progressbar" aria-label="Colorado plant key species found" aria-valuemin={0} aria-valuemax={SPECIES.length} aria-valuenow={found.size}>
           <span style={{ width: `${(found.size / SPECIES.length) * 100}%` }} />
-        </div>
+        </div>}
       </header>
 
       {out && (
@@ -67,7 +72,7 @@ export function Atlas({ log }: { log: Log }) {
           <p>Every bird, bug, leaf, flower and trail you log lands here, tied to where and when you found it. It gets more interesting with every outing.</p>
           <div className="id-actions">
             <button type="button" className="pa-btn pa-primary" onClick={() => act.identifyAt(null)}>Identify something</button>
-            <button type="button" className="pa-btn" onClick={act.openGuide}>Browse the plant guide</button>
+            {checklist && <button type="button" className="pa-btn" onClick={act.openGuide}>Browse the plant key</button>}
           </div>
         </div>
       ) : (
@@ -78,7 +83,7 @@ export function Atlas({ log }: { log: Log }) {
                 className={"layer-tab" + (view === v.key ? " on" : "")} onClick={() => setView(v.key)}>{v.label}</button>
             ))}
           </div>
-          {view === "species" && <SpeciesView found={found} d={d} />}
+          {view === "species" && <SpeciesView checklist={checklist} d={d} />}
           {view === "places" && <PlacesView d={d} log={log} />}
           {view === "outings" && <OutingsView d={d} />}
           {view === "journal" && <JournalView d={d} />}
@@ -90,19 +95,22 @@ export function Atlas({ log }: { log: Log }) {
   );
 }
 
-function SpeciesView({ found, d }: { found: Set<string>; d: AtlasData }) {
+function SpeciesView({ checklist, d }: { checklist: boolean; d: AtlasData }) {
   const act = useActions();
   const col = collection(d);
   const byId = new Map(col.map((e) => [e.speciesId, e]));
   const groups: Group[] = ["broadleaf", "conifer", "flower"];
+  const mineAny = checklist || col.length > 0;
   return (
     <div className="cards-wrap">
       {groups.map((g) => {
-        const list = SPECIES.filter((s) => s.groups[0] === g);
-        const n = list.filter((s) => found.has(s.id)).length;
+        const all = SPECIES.filter((s) => s.groups[0] === g);
+        const mine = all.filter((s) => byId.has(s.id));
+        const list = checklist ? all : mine;
+        if (!list.length) return null;
         return (
           <section key={g} className="card-group" aria-label={GROUP_LABEL[g]}>
-            <h3 className="group-hd"><span className="group-name">{GROUP_LABEL[g]}</span><span className="group-drive">{n} of {list.length}</span></h3>
+            <h3 className="group-hd"><span className="group-name">{GROUP_LABEL[g]}</span><span className="group-drive">{checklist ? `${mine.length} of ${all.length}` : mine.length}</span></h3>
             <ul className="cards">
               {list.map((s) => {
                 const e = byId.get(s.id);
@@ -122,7 +130,9 @@ function SpeciesView({ found, d }: { found: Set<string>; d: AtlasData }) {
           </section>
         );
       })}
-      <WildView d={d} />
+      <TaxonCards title={mineAny ? "More plants" : "Plants"} entries={wildCollection(d, "plants")} />
+      <TaxonCards title="Wildlife" entries={wildCollection(d)} />
+      {!checklist && !d.observations.some((o) => o.kind === "find") && <p className="quiet pad">Nothing found yet. Plants and animals you log show up here.</p>}
       {d.observations.some((o) => o.kind === "find" && !o.speciesId && !o.taxon) && (
         <section className="card-group">
           <h3 className="group-hd"><span className="group-name">Waiting for a name</span></h3>
@@ -133,14 +143,13 @@ function SpeciesView({ found, d }: { found: Set<string>; d: AtlasData }) {
   );
 }
 
-/* Wildlife: one card per iNaturalist taxon, repeat sightings stacked, like the plants. */
-function WildView({ d }: { d: AtlasData }) {
+/* Plants and wildlife from iNaturalist: one card per iNaturalist taxon, repeat sightings stacked. */
+function TaxonCards({ title, entries: wild }: { title: string; entries: WildEntry[] }) {
   const act = useActions();
-  const wild = wildCollection(d);
   if (!wild.length) return null;
   return (
-    <section className="card-group" aria-label="Wildlife">
-      <h3 className="group-hd"><span className="group-name">Wildlife</span><span className="group-drive">{wild.length} species</span></h3>
+    <section className="card-group" aria-label={title}>
+      <h3 className="group-hd"><span className="group-name">{title}</span><span className="group-drive">{wild.length} species</span></h3>
       <ul className="cards">
         {wild.map((e) => {
           const thumb = e.obs.find((o) => o.thumb)?.thumb ?? null;
@@ -149,7 +158,7 @@ function WildView({ d }: { d: AtlasData }) {
             <li key={e.taxon.id}>
               <button type="button" className="card card-found" onClick={() => act.openTaxon(e.taxon.id)}
                 aria-label={`${name}, seen ${e.count} time${e.count === 1 ? "" : "s"}`}>
-                <WildArt photo={null} thumb={thumb} className="card-art" />
+                <WildArt plant={e.taxon.iconic === "Plantae"} photo={null} thumb={thumb} className="card-art" />
                 <span className="card-name">{name}</span>
                 <span className="card-meta">{ICONIC_LABEL[e.taxon.iconic ?? ""] ?? "Wildlife"} · {e.count}×</span>
               </button>
@@ -176,9 +185,11 @@ function PlacesView({ d, log }: { d: AtlasData; log: Log }) {
         return (
           <li key={p.ref} className="row">
             <button type="button" className="row-main" onClick={() => act.openPlace(p.ref)}>
+              <span className="row-body">
               <span className="row-top"><span className="row-name">{p.name}</span>{done && <span className="chip chip-good">Hiked</span>}</span>
               <span className="row-where">{KIND_LABEL[p.kind]} · {p.sub}</span>
               <span className="row-meta">{finds} find{finds === 1 ? "" : "s"}{saved ? " · saved" : ""}</span>
+            </span>
             </button>
           </li>
         );
@@ -197,12 +208,14 @@ function OutingsView({ d }: { d: AtlasData }) {
         return (
           <li key={o.id} className="row">
             <button type="button" className="row-main" onClick={() => act.openOuting(o.id)}>
+              <span className="row-body">
               <span className="row-top"><span className="row-name">{placeByRef(o.placeRef)?.name ?? "Outing"}</span>{!o.endedAt && <span className="chip chip-good">Now</span>}</span>
               <span className="row-where">{fmtDate(o.startedAt, { weekday: "short", month: "short", day: "numeric", year: "numeric" })} · {fmtDuration(o.startedAt, o.endedAt)}</span>
               <span className="row-meta">
                 {obs.length} find{obs.length === 1 ? "" : "s"}
                 {obs.filter((x) => x.thumb).slice(0, 4).map((x) => <img key={x.id} className="mini-thumb" src={x.thumb!} alt="" />)}
               </span>
+            </span>
             </button>
           </li>
         );

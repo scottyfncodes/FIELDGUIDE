@@ -3,10 +3,12 @@ import { useAtlas } from "../lib/atlas";
 import { LICENSE_TEXT, taxonUrl } from "../lib/inat";
 import { currentMonth } from "../lib/season";
 import { GROUP_CONDUCT, ICONIC_LABEL, fetchNearbyWildlife, fetchWildMonths, fetchWildTaxon } from "../lib/wildlife";
-import type { WildSpecies, WildTaxon } from "../lib/wildlife";
+import type { Home, WildSpecies, WildTaxon } from "../lib/wildlife";
+import { useHome } from "../lib/region";
 import { WILD_GROUPS } from "../lib/vision";
 import type { WildGroup } from "../lib/vision";
 import { ObsRow, useActions } from "./PlaceSections";
+import { LeafGlyph } from "./Glyphs";
 import { Tag } from "./atlasBits";
 import type { Loadable } from "./atlasBits";
 
@@ -25,19 +27,21 @@ export function useWildNearby(lat: number | null, lon: number | null, group: Wil
   return v;
 }
 
-export function useWildTaxon(id: number | null): Loadable<WildTaxon> {
+/** `home` is where the person is (lib/region.ts); the fetch waits while it's undefined. */
+export function useWildTaxon(id: number | null, home: Home | undefined): Loadable<WildTaxon> {
   const [v, setV] = useState<Loadable<WildTaxon>>({ state: "loading" });
   useEffect(() => {
     if (!id) { setV({ state: "failed" }); return; }
     let live = true;
     setV({ state: "loading" });
-    fetchWildTaxon(id).then((t) => { if (live) setV(t ? { state: "ok", value: t } : { state: "failed" }); });
+    if (home === undefined) return;
+    fetchWildTaxon(id, home).then((t) => { if (live) setV(t ? { state: "ok", value: t } : { state: "failed" }); });
     return () => { live = false; };
-  }, [id]);
+  }, [id, home]);
   return v;
 }
 
-export const groupTabLabel: Record<WildGroup, string> = { bird: "Birds", insect: "Insects & spiders", animal: "Mammals & more" };
+export const groupTabLabel: Record<WildGroup, string> = { bird: "Birds", insect: "Insects & spiders", animal: "Mammals & more", plant: "Plants" };
 
 /* What people have actually recorded near a trail: observed sightings, never "lives here". */
 export function NearbyWildlife({ lat, lon, title = "Wildlife recorded nearby" }: { lat: number; lon: number; title?: string }) {
@@ -84,12 +88,12 @@ export function NearbyWildlife({ lat, lon, title = "Wildlife recorded nearby" }:
 }
 
 /* iNaturalist photos are CC licensed: the square thumbnail goes in lists, the credit is on the species page. */
-export function WildArt({ photo, thumb, className }: { photo: WildSpecies["photo"]; thumb?: string | null; className?: string }) {
+export function WildArt({ photo, thumb, plant, className }: { plant?: boolean; photo: WildSpecies["photo"]; thumb?: string | null; className?: string }) {
   const [broken, setBroken] = useState(false);
   const src = thumb ?? (photo && !broken ? photo.square : null);
   return src
     ? <img className={"art art-photo " + (className ?? "")} src={src} alt="" loading="lazy" onError={() => setBroken(true)} />
-    : <span className={"art art-glyph wild-glyph " + (className ?? "")} aria-hidden="true"><TrackGlyph /></span>;
+    : <span className={"art art-glyph wild-glyph " + (className ?? "")} aria-hidden="true">{plant ? <LeafGlyph shape="oval" /> : <TrackGlyph />}</span>;
 }
 
 /* A set of three-toed tracks, for wildlife without a picture yet. */
@@ -109,9 +113,10 @@ export function TrackGlyph() {
 export function TaxonPage({ id, near, onClose }: { id: number; near: { lat: number; lon: number; label: string } | null; onClose: () => void }) {
   const act = useActions();
   const d = useAtlas();
-  const t = useWildTaxon(id);
+  const home = useHome(near);
+  const t = useWildTaxon(id, home);
   const ref = useRef<HTMLButtonElement>(null);
-  const [months, setMonths] = useState<Loadable<{ months: number[]; where: "near" | "colorado" }>>({ state: "loading" });
+  const [months, setMonths] = useState<Loadable<{ months: number[]; where: "near" | "us" }>>({ state: "loading" });
   const mine = d.observations.filter((o) => o.taxon?.id === id);
   useEffect(() => { ref.current?.focus({ preventScroll: true }); }, [id]);
   useEffect(() => {
@@ -149,7 +154,7 @@ export function TaxonPage({ id, near, onClose }: { id: number; near: { lat: numb
           <i className="sp-sci">{t.value.name}</i>
         </header>
         {t.value.sensitive && (
-          <p className="sensitive-note">At risk in Colorado, the US or worldwide, or iNaturalist hides its locations. Keep sightings to yourself, give it extra room, and never share a precise location. This app won't save coordinates for it.</p>
+          <p className="sensitive-note">{home ? `At risk in ${home.map((h) => (h === "United States" ? "the US" : h)).join(", ")} or worldwide, or iNaturalist hides its locations.` : "At risk somewhere in its range, or iNaturalist hides its locations."} Keep sightings to yourself, give it extra room, and never share a precise location. This app won't save coordinates for it.</p>
         )}
         {t.value.summary && (
           <section className="det-sec">
@@ -162,7 +167,7 @@ export function TaxonPage({ id, near, onClose }: { id: number; near: { lat: numb
           {months.state === "loading" && <p className="quiet">Loading records…</p>}
           {months.state === "failed" && <p className="quiet">Couldn't load monthly records.</p>}
           {months.state === "ok" && (months.value.months.some((n) => n > 0) ? <>
-            <div className="mbars" role="img" aria-label={`Research-grade records by month ${months.value.where === "near" ? `within 50 km of ${near?.label}` : "in Colorado"}`}>
+            <div className="mbars" role="img" aria-label={`Research-grade records by month ${months.value.where === "near" ? `within 50 km of ${near?.label}` : "in the United States"}`}>
               {months.value.months.map((n, i) => (
                 <span key={i} className={"mbar" + (i + 1 === month ? " now" : "")}>
                   <i style={{ height: `${Math.max(n ? 6 : 0, (n / max) * 100)}%` }} />
@@ -170,8 +175,8 @@ export function TaxonPage({ id, near, onClose }: { id: number; near: { lat: numb
                 </span>
               ))}
             </div>
-            <p className="quiet small">Research-grade iNaturalist records by month {months.value.where === "near" ? `within 50 km of ${near?.label}` : "in Colorado"}. More records can mean more observers out that month, not more animals.</p>
-          </> : <p className="quiet">No research-grade records {months.value.where === "near" ? "within 50 km of here" : "in Colorado"} yet.</p>)}
+            <p className="quiet small">Research-grade iNaturalist records by month {months.value.where === "near" ? `within 50 km of ${near?.label}` : "in the United States"}. More records can mean more observers out that month, not more of it.</p>
+          </> : <p className="quiet">No research-grade records {months.value.where === "near" ? "within 50 km of here" : "in the United States"} yet.</p>)}
         </section>
         {!!t.value.statuses.length && (
           <section className="det-sec">

@@ -2,9 +2,8 @@ import { loadKey, saveKey } from "./storage";
 
 /* ---------- iNATURALIST ----------
    Public API, no key, CORS-open (verified against the live API while building
-   this). Used for three things, all read-only:
+   this). Used for two things, all read-only:
      taxon      photo (credited, CC licensed) and Wikipedia summary for a guide species
-     months     Colorado research-grade observations by month (place 34 = Colorado)
      nearby     research-grade plant species recorded within a few km of a place
    iNaturalist asks for well under 60 requests a minute; everything is cached
    on the device (taxon 30 days, nearby 7 days) and only fetched when a page
@@ -89,23 +88,6 @@ export async function fetchTaxon(id: number, fetchImpl?: typeof fetch): Promise<
     const t = parseTaxon(j?.results?.[0]);
     if (t) store(key, t);
     return t;
-  } catch {
-    return null;
-  }
-}
-
-/** Research-grade Colorado observations per month, index 0 = January. */
-export async function fetchMonths(id: number, fetchImpl?: typeof fetch): Promise<number[] | null> {
-  const key = `months:${id}`;
-  const hit = cached<number[]>(key, 30 * DAY);
-  if (hit) return hit;
-  try {
-    const j = await getJson(`/observations/histogram?taxon_id=${id}&place_id=34&interval=month_of_year&quality_grade=research`, fetchImpl);
-    const m = j?.results?.month_of_year;
-    if (!m) return null;
-    const out = Array.from({ length: 12 }, (_, i) => Number(m[i + 1]) || 0);
-    store(key, out);
-    return out;
   } catch {
     return null;
   }

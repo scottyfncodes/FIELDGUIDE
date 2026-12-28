@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { PNG_1PX, stubNetwork } from "./stubs";
+import { PNG_1PX, startAt, stubNetwork } from "./stubs";
 
 /* The merged product's central loop on real phones (emulated): find a trail,
    start an outing, photograph something, key it out, save it, and see it in
@@ -15,6 +15,7 @@ const noOverflow = async (page: Page) => {
 };
 
 test("trail → outing → photo → key → save → atlas → quest", async ({ page }) => {
+  await startAt(page, "denver");
   await page.goto("/#trail=greenmtn");
   const sheet = page.getByRole("dialog");
   await expect(sheet.getByRole("region", { name: "Recorded nearby", exact: true }).getByText("common starlily")).toBeVisible();
@@ -64,11 +65,12 @@ test("trail → outing → photo → key → save → atlas → quest", async ({
   await noOverflow(page);
 });
 
-test("fall color and dark-sky layers, with a leaf check", async ({ page }) => {
+test("fall color and dark skies near Colorado, with a leaf check", async ({ page }) => {
+  await startAt(page, "denver");
   await page.goto("/");
   await page.getByRole("tab", { name: /fall color/i }).click();
-  await expect(page.locator("g.mark-diamond")).toHaveCount(40);
-  await page.getByRole("region", { name: "Fall color spots" }).getByRole("button", { name: /kenosha pass/i }).first().click();
+  await expect(page.locator(".dm-spot-leaf").nth(10)).toBeVisible();
+  await page.getByRole("region", { name: "Fall-color spots within reach" }).getByRole("button", { name: /kenosha pass/i }).first().click();
   const d = page.getByRole("dialog");
   await d.getByRole("button", { name: "Log a leaf check" }).click();
   await d.getByLabel(/how much color/i).fill("90");
@@ -76,13 +78,36 @@ test("fall color and dark-sky layers, with a leaf check", async ({ page }) => {
   await expect(d.getByText(/from your leaf check/i)).toBeVisible();
   await page.goBack();
   await page.getByRole("tab", { name: /dark skies/i }).click();
-  await expect(page.locator("g.mark-dot")).toHaveCount(21);
-  await page.getByRole("region", { name: "Dark-sky sites" }).getByRole("button", { name: /great sand dunes/i }).click();
+  await page.getByRole("region", { name: "Darker places within reach" }).getByRole("button", { name: /florissant/i }).click();
   await expect(page.getByRole("dialog").getByRole("region", { name: "Tonight's sky" })).toContainText(/sunset/i);
   await noOverflow(page);
 });
 
-test("species pages credit their photo and show Colorado records", async ({ page }) => {
+test("away from Colorado every tab is about where the person is", async ({ page }) => {
+  await startAt(page, "portland");
+  await page.goto("/");
+  const seen = async () => { expect(await page.locator("body").innerText()).not.toMatch(/colorado|denver|front range/i); await noOverflow(page); };
+  await expect(page.getByRole("tab", { name: /trails/i })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: /fall color/i }).click();
+  await expect(page.locator(".leaf-when")).toHaveText(/october/i);
+  await expect(page.locator(".dm-spot-leaf").first()).toBeVisible();
+  await seen();
+  await page.getByRole("tab", { name: /dark skies/i }).click();
+  await expect(page.getByRole("heading", { name: /tonight over portland, oregon/i })).toBeVisible();
+  await expect(page.getByText(/on this device's clock|estimated from the longitude/i)).toHaveCount(0);
+  await seen();
+  const nav = page.getByRole("navigation", { name: "Sections" });
+  await nav.getByRole("button", { name: "Nature ID" }).click();
+  await page.getByRole("button", { name: /^plant/i }).click();
+  await seen();
+  await nav.getByRole("button", { name: "Journal" }).click();
+  await seen();
+  await nav.getByRole("button", { name: "Quests" }).click();
+  await expect(page.locator("li.quest")).toHaveCount(5);
+  await seen();
+});
+
+test("species pages credit their photo and show records by month", async ({ page }) => {
   await page.goto("/#species=quaking-aspen");
   const d = page.getByRole("dialog");
   await expect(d.locator(".sp-hero figcaption")).toContainText("Test Observer");
@@ -95,6 +120,7 @@ test("species pages credit their photo and show Colorado records", async ({ page
 
 test("tab bar and key controls are finger-sized on phones", async ({ page }) => {
   test.skip((page.viewportSize()?.width ?? 1000) >= 900, "phone layouts only");
+  await startAt(page, "denver");
   await page.goto("/#identify");
   for (const s of [".kind-btn"]) {
     const boxes = await page.locator(s).evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => [r.width, r.height]));

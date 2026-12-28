@@ -2,8 +2,8 @@
 
 **The world is full of things you haven't noticed yet.**
 
-Colorado trails, fall color and dark skies on one quad-sheet map, a field guide to the
-plants along the way, and your own atlas of what you find. Built for a phone at the
+Trails, fall color and dark skies around wherever you are, a field guide to the plants and
+wildlife along the way, and your own atlas of what you find. Built for a phone at the
 trailhead: it installs to the Home Screen, works offline, and keeps everything on the device.
 
 Field Guide (formerly CO Field Atlas) is the merger of three HaveAnApp apps: **CO Trail Atlas** (this repo,
@@ -18,21 +18,24 @@ material from the SOS Offline Survival Guide; see [docs/SAFETY.md](docs/SAFETY.m
   or trailhead (OSM Nominatim, Photon fallback). Trails within 5–50 miles come live from
   COTREX (Colorado's statewide trail map), the Forest Service (every national forest) and
   OpenStreetMap, merged into one card per trail, ranked by straight-line distance, paged,
-  and drawn on a field sheet around the search point. The 47 curated **atlas classics**,
-  40 fall-color spots and 21 dark-sky sites are still here. There are no preset starting
-  towns any more. See [docs/DISCOVERY.md](docs/DISCOVERY.md). Every
+  and drawn on a field sheet around the search point. **Fall color** shows when the leaves
+  usually turn there, from iNaturalist photos marked as colored leaves; **Dark skies** works
+  out tonight's sky there and lists certified dark-sky places within 150 miles. Nothing
+  assumes a state or a town. Material made by hand for Colorado (the 47-trail **Colorado
+  collection**, 40 fall-color spots, the plant key) appears only when you're looking near
+  there. See [docs/DISCOVERY.md](docs/DISCOVERY.md). Every
   place page has directions, save, start an outing, log a find, your finds there, and plant
   species recorded nearby on iNaturalist. Dark-sky pages compute tonight's darkness and Moon
-  on the phone; fall-color pages take a leaf check.
-- **Nature ID.** Plants: take a photo, answer a few questions, and the field key suggests
-  matches as strong, possible or weak. The photo isn't analysed. Birds, insects and other
-  animals: compare your photo with species recorded nearby on iNaturalist, or search by
-  name. Where the site has photo recognition switched on (`ANTHROPIC_API_KEY`), a vision
+  on the phone; fall-color and trail pages take a leaf check.
+- **Nature ID.** Plants, birds, insects and other animals: compare your photo with species
+  recorded nearby on iNaturalist, or search by name. In Colorado, plants start with a
+  field key instead: answer a few questions and it suggests matches as strong, possible or
+  weak, without analysing the photo. Where the site has photo recognition switched on (`ANTHROPIC_API_KEY`), a vision
   model suggests candidates. They're hedged, capped by photo quality, and resolved to
   iNaturalist taxa by id.
 - **Plant Guide.** 46 common Colorado trees, shrubs and wildflowers, each tied to a verified
-  iNaturalist taxon: how to know it, habitat, elevation, when to look, Colorado records by
-  month, look-alikes, cautions, and your own sightings. Reached from search, results, the
+  iNaturalist taxon: how to know it, habitat, elevation, when to look, records by
+  month near you, look-alikes, cautions, and your own sightings. Reached from search, results, the
   atlas and place pages.
 - **Field Journal** (the My Atlas tab). One collection: plant and wildlife cards, places
   (including saved search trails), outings and a journal by month. Location on a
