@@ -16,10 +16,10 @@ const sheet = ({ onClose }: { onClose: () => void }) => (
 /** a map-sized sheet of plain paper, so the page doesn't jump when the map arrives */
 const mapSheet = (frame: string) => ({
   waiting: (): ReactNode => <div className={frame + " part-map"} role="status"><Dots /><p>Loading the map…</p></div>,
-  missing: (retry: () => void): ReactNode => (
+  missing: (retry: () => void, trying: boolean): ReactNode => (
     <div className={frame + " part-map"} role="alert">
       <p>The map didn't finish downloading.</p>
-      <button type="button" className="pa-btn" onClick={retry}>Try the map again</button>
+      <button type="button" className="pa-btn" onClick={retry} disabled={trying}>{trying ? "Trying…" : "Try the map again"}</button>
     </div>
   ),
 });

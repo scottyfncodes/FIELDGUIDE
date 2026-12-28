@@ -56,11 +56,17 @@ export function CrashCard({ what, error, onRetry, onSafety, onClose }: {
   onClose?: () => void;
 }) {
   const missing = error instanceof MissingPart;
+  const [trying, setTrying] = useState(false);
+  const tryAgain = () => {
+    if (!missing) { onRetry?.(); return; }
+    setTrying(true);
+    error.again().then((here) => { setTrying(false); if (here) onRetry?.(); });
+  };
   useEffect(() => {
-    if (!missing || !onRetry) return;
-    window.addEventListener("online", onRetry);
-    return () => window.removeEventListener("online", onRetry);
-  }, [missing, onRetry]);
+    if (!missing) return;
+    window.addEventListener("online", tryAgain);
+    return () => window.removeEventListener("online", tryAgain);
+  }, [error]);
   const title = missing ? (what === "safety" ? "The Safety guide hasn't downloaded yet" : what === "sheet" ? "This page hasn't downloaded yet" : "This screen hasn't downloaded yet") : what === "app" ? "Field Guide hit a problem" : what === "safety" ? "The Safety guide couldn't be drawn" : what === "sheet" ? "This page couldn't be drawn" : "This screen couldn't be drawn";
   return (
     <div className="screen crash" role="alert">
@@ -79,7 +85,7 @@ export function CrashCard({ what, error, onRetry, onSafety, onClose }: {
       </section>
 
       <div className="id-actions crash-actions">
-        {onRetry && <button type="button" className="pa-btn pa-primary" onClick={onRetry}>Try again</button>}
+        {onRetry && <button type="button" className="pa-btn pa-primary" onClick={tryAgain} disabled={trying}>{trying ? "Trying…" : "Try again"}</button>}
         <button type="button" className="pa-btn" onClick={reload}>Reload the app</button>
       </div>
       <details className="crash-details">

@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CrashCard, ErrorBoundary } from "../../src/components/ErrorBoundary";
-import { part } from "../../src/lib/part";
+import { part, site } from "../../src/lib/part";
 
 const Hello = ({ who }: { who: string }) => <p>Hello {who}</p>;
 const waiting = () => <p>Loading</p>;
@@ -32,6 +32,19 @@ describe("parts that download after the first screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("Hello you")).toBeTruthy();
     expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("reloads when the browser won't download it again though the site answers, and never without a connection", async () => {
+    const answers = vi.spyOn(site, "answers").mockResolvedValue(false);
+    const reload = vi.spyOn(site, "reload").mockImplementation(() => {});
+    const P = part(async (): Promise<typeof Hello> => { throw new TypeError("Failed to fetch"); }, { waiting });
+    render(<ErrorBoundary fallback={(e, retry) => <CrashCard what="screen" error={e} onRetry={retry} />}><P who="x" /></ErrorBoundary>);
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    await vi.waitFor(() => expect(answers).toHaveBeenCalledTimes(1));
+    expect(reload).not.toHaveBeenCalled();
+    answers.mockResolvedValue(true);
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
   });
 
   it("tries again by itself when the connection returns", async () => {
